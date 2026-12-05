@@ -155,8 +155,8 @@ yet.
 how to plan with the issue and board tools: when work is one issue or a parent
 issue with sub-issues, how to size a sub-issue, how steps outside the
 repository (an approval, a vendor's answer) enter the plan, the form of each
-body, the order to file in, and what a later change rewrites in a body or
-says in a comment. It is shown as `github-tools:github-planning` in Claude
+body, the order to file in, what a later change rewrites in a body and when
+it takes a comment. It is shown as `github-tools:github-planning` in Claude
 Code and `github-tools:planning` in Hermes. It is linked to the `issues`
 toolset, which it cannot work without, and says what to skip when the board
 tools are off.
