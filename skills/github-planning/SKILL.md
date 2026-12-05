@@ -1,6 +1,6 @@
 ---
 name: github-planning
-description: "Use when turning a requirement into a plan on GitHub, or changing a plan that is already there: decide whether the work is one issue or a parent issue with sub-issues, size each sub-issue as a goal that delivers on its own, include the steps that happen outside the repository (an approval, a contract, a vendor's answer, a manual setup), order them with blocked-by, date them with a milestone or a board's Start and Target, write each body in its form, keep the parts not yet decided as board drafts, and file it all. Also when a plan changes before or during the work (a new direction, a decision made in a later issue, a unit added, dropped, split or merged): what to rewrite in a body, what to say in a comment, what is a relation. Load it with github-issues, and with github-projects for a board: they say how each tool is called. Not for a single bug report, question or idea, starting or tracking the work (Status updates, closing finished issues), or branches and pull requests."
+description: "Use when turning a requirement into a plan on GitHub, or changing a plan that is already there: decide whether the work is one issue or a parent issue with sub-issues, size each sub-issue as a goal that delivers on its own, include the steps that happen outside the repository (an approval, a contract, a vendor's answer, a manual setup), order them with blocked-by, date them with a milestone or a board's Start and Target, write each body in its form, keep the parts not yet decided as board drafts, and file it all. Also when a plan changes before or during the work (a new direction, a decision made in a later issue, a unit added, dropped, split or merged): what to rewrite in a body, when a change takes a comment, what is a relation. Load it with github-issues, and with github-projects for a board: they say how each tool is called. Not for a single bug report, question or idea, starting or tracking the work (Status updates, closing finished issues), or branches and pull requests."
 metadata:
   toolset: issues
 ---
@@ -331,11 +331,14 @@ only the web UI can do.
 A plan changes: a direction is dropped before the work starts, a later unit
 settles something that reshapes an earlier one. Keep three things apart.
 
-| Place                | Holds                               | Why                                                               |
-| -------------------- | ----------------------------------- | ----------------------------------------------------------------- |
-| an issue's body      | the specification as it stands now  | whoever opens the issue sees the truth without reading the thread |
-| a comment            | what changed and why                | an edit to a body notifies nobody and keeps no reason             |
-| relations and fields | order, parentage, release and dates | written in a body, they go stale                                  |
+| Place                | Holds                                                      | Why                                                               |
+| -------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
+| an issue's body      | the specification as it stands now                         | whoever opens the issue sees the truth without reading the thread |
+| a comment            | what changed and why, for whoever works from the old words | an edit to a body notifies nobody and keeps no reason             |
+| relations and fields | order, parentage, release and dates                        | written in a body, they go stale                                  |
+
+A requirement, a decision or an acceptance check lives in a body, never in a
+comment alone: a comment explains one, or holds the research behind it.
 
 ### The order of a change
 
@@ -347,11 +350,11 @@ settles something that reshapes an earlier one. Keep three things apart.
    go on. When you had to choose something they did not say (a unit dropped
    or added, a new split, a date), wait for a yes.
 3. **File what is added**, so it has a number.
-4. **Rewrite each open unit it touches**, and comment on each (the next two
-   sections).
+4. **Rewrite each open unit it touches**, and comment on those in use (the
+   next three sections).
 5. **Bring the parent in line**, in one rewrite: its `## Details` and
    `## Acceptance` where they changed, and its `## Plan` lines. Comment on it
-   too.
+   when units were added, dropped, split or merged.
 6. **Change the relations and dates** (see "What each change takes").
 7. **Close what is dropped.**
 8. **Read back** the issues you changed. On a board, move a unit whose last
@@ -370,10 +373,29 @@ specification.
 2. `github_issue_edit` with the new `body`, rewritten in place: no "Update"
    section at the end, no struck-out text, no date. Change only the lines the
    change touches; every other line stays as it was.
-3. `github_issue_comment` to say what changed (next section).
+3. `github_issue_comment` when the change takes one (next section).
 
-A fixed typo or a clearer wording needs no comment. A change needs one when
-it changes what done means or what someone does next.
+### When a change takes a comment
+
+Every change rewrites the body. A comment is for a reader who already works
+from the old words: it reaches them and keeps the reason. Where nobody does
+yet, it is noise that hides the comments that matter.
+
+An issue is **in use** when its `view` shows any of these:
+
+- In Progress on a board, a linked branch or a pull request;
+- an assignee;
+- an implementation outline that has become a checklist, or a ticked step;
+- a comment from someone other than its author.
+
+| The change to a body                                                  | Takes                                                                          |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| requirements, acceptance or scope, on an issue not in use             | the body only; a reason they now rest on goes in `## Research` or `## Details` |
+| the same, on an issue in use                                          | the body, then a comment                                                       |
+| open decisions settled so that the work can start                     | the body, then one comment that lists each decision and its reason             |
+| a parent's `## Details` or `## Acceptance`                            | the body only; the units it changes follow the rows above                      |
+| a parent's `## Plan`, when units were added, dropped, split or merged | the body, then one comment that names them                                     |
+| a typo, a clearer wording, a box ticked, a pull request number added  | the body only                                                                  |
 
 ### Writing the comment
 
@@ -387,10 +409,10 @@ A comment has no template. Write it as you would tell a teammate.
   changed. For a section rewritten as a whole, name the section instead, or
   fold the old text in `<details>`. Quote nothing when lines were only added.
 - **Then the reason**, and `#n` when another issue caused the change.
-- **One comment per issue for one decision**, so a later reader can find it.
-  It covers everything the decision changed on that issue, a blocker that
-  went away included. A decision that reaches three issues gets a comment on
-  each of the three.
+- **One comment per issue for one sitting.** Everything one piece of work
+  changed on an issue goes in one comment, a blocker that went away included.
+  Several changes are a list under the first sentence, each item one change
+  with its reason. Never a comment per decision.
 
 ```markdown
 Attachments over 25 MB are now linked from the export instead of embedded.
@@ -402,14 +424,21 @@ export does not fit under it with its attachments inside. The requirement is
 rewritten to say so, and the acceptance check on the file's size is new.
 ```
 
+```markdown
+The open decisions are settled, and the requirements now say so.
+
+- The export runs as a background job: a large account outlasts one request.
+- The file is a ZIP of Markdown files, one per note: both customers asked.
+```
+
 ### A decision that reaches other issues
 
-- **The reason is told on every issue it changes.** Each gets its own
-  comment, which says what changed there and why, and names the issue that
-  prompted the decision as `#n`. A reader of one issue should not have to
-  find another to learn why it changed.
-- **A decision taken in conversation is written out** in those comments, in
-  the repository's terms. Nobody can follow a link to a conversation.
+- **The reason is told on every issue in use that it changes.** Each gets its
+  own comment, which says what changed there and why, and names the issue
+  that prompted the decision as `#n`. A reader of one issue should not have
+  to find another to learn why it changed.
+- **A decision taken in conversation is written out** in the repository's
+  terms, in the body and those comments: nobody can follow a link to one.
 - **An issue already closed is not rewritten**: it records what was done.
   When the decision adds work that no open issue covers, that work is a new
   issue under the parent, which refers to the closed one. When you cannot
@@ -422,12 +451,12 @@ rewritten to say so, and the acceptance check on the file's size is new.
 
 | The change                        | Do                                                                                                                 |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| requirements, acceptance or scope | rewrite the body, then comment                                                                                     |
+| requirements, acceptance or scope | rewrite the body; comment when the issue is in use                                                                 |
 | the order                         | `github_issue_relate` with `add_blocked_by` or `remove_blocked_by`; comment when it changes what someone can start |
 | a release or a date               | set the milestone or the date; comment only when someone relies on the old one                                     |
 | a unit is added                   | file it under the parent with its blocked-by, and add its line to the parent's `## Plan`                           |
 | a unit is dropped                 | `github_issue_close` with `not_planned` and the reason as its `comment`; remove its `## Plan` line                 |
-| a decision is still missing       | add it to the unit's `## Open decisions`, then comment                                                             |
+| a decision is still missing       | add it to the unit's `## Open decisions`; comment only when someone has to answer it                               |
 | a draft changes                   | `github_project_item_edit` with the rewritten `body` and a dated line under `Notes`                                |
 
 A dropped unit stays a sub-issue of its parent, where the panel shows it
@@ -465,5 +494,6 @@ Nothing is deleted and no parent is left pointing at nothing.
 - The user agreed before the first write.
 - After filing, the parent, the blocked units and the board, where there is
   one, were read back and match the plan.
-- After a change, each open body says what is true now, and a comment says
-  what changed and why, with the replaced lines quoted.
+- After a change, each open body says what is true now, and no decision sits
+  in a comment alone. An issue in use has one comment that says what changed
+  and why, with the replaced lines quoted; an issue not in use has none.

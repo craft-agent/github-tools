@@ -119,6 +119,9 @@ that has no issue fields).
 - `body` replaces the whole body (`""` clears it); `append_body` adds after a
   blank line and keeps what is there. Use `append_body` to add a note to a
   body someone else wrote.
+- A body is the issue's specification as it stands now. Something decided
+  about the issue is written into the body, never left in a comment alone;
+  when the change also takes a comment is in the `github-planning` skill.
 - Labels and assignees are added or removed by list (`add_labels`,
   `remove_assignees`, …); nothing else on the issue changes.
 - `milestone` sets one, `remove_milestone: true` takes the issue out of it.
