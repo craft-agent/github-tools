@@ -23,6 +23,7 @@ branch, one commit at a time. Releases are GitHub Releases tagged
   the Hermes plugin (Python, in `src/hermes/`) calls.
 - `src/testing/` — the fixtures and the fake `gh` the tool tests share.
 - `docs/conventions.md` — the rules every tool follows.
+- `docs/development.md` — how a tool is added, step by step.
 - Tests sit beside the code they test (`*.test.ts`, `bun test`).
 
 ## Rules
