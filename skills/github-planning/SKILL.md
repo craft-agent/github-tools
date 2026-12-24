@@ -42,7 +42,15 @@ text goes stale, a relation does not. The one exception is the parent's
 
 ## Choosing the shape
 
-Start from the smallest shape that fits:
+First find all of the work: a plan drawn from the request's own words covers
+only what its author thought of. Walk the requirement once as each person who
+meets the result: whoever uses it (how they arrive the first time, each
+device they use, what they see when something fails), whoever runs it
+(deploying it, watching it, undoing it) and whoever has to be told. What one
+of them needs and no issue gives is a unit, a step outside the repository, or
+a line under `Left out` when you show the plan: never a gap nobody chose.
+
+Then start from the smallest shape that fits:
 
 1. **One unit of work is one issue with no parent.** Most work is this.
 2. **Several units are a parent issue with one sub-issue each.**
@@ -171,9 +179,10 @@ mention in a draft notifies nobody.
 ### A parent issue
 
 - `## Overview`: the outcome and why, in one to three lines.
-- `## Details`: constraints, principles and the business decisions still
-  open, each with where it will be settled. Long research goes in comments on
-  the parent; this section keeps what the units must respect.
+- `## Details`: constraints, principles, what the plan leaves out on purpose
+  and the business decisions still open, each with where it will be settled.
+  Long research goes in comments on the parent; this section keeps what the
+  units must respect.
 - `## Plan`: every sub-issue still in the plan as `- #n`, with one line on
   what it delivers, which the sub-issue panel does not say. A finished one
   stays in the list; a dropped one leaves it. No checkboxes: the panel shows
@@ -271,12 +280,17 @@ Parent  Let people export every note in one file       v2.0 · Roadmap, Target 2
 ├ unit  Attach files to the export                     blocked by the vendor step
 └ unit  Document the export in the help pages          blocked by the first unit
 Draft   Offer scheduled exports                        not decided
+Left out: exports of suspended accounts, a progress bar for large accounts
 ```
 
 The tree is what the user agrees to. Show a body with it when the body holds
 a choice the user should see, or when asked. Say which choices you made
 without asking (a kind, a milestone, a split), so they can be changed before
-anything is written.
+anything is written. `Left out` names what the walk found and the plan does
+not cover, so that leaving it out is the user's choice; leave the line out
+when the walk found nothing. What the user pulls in becomes a unit or a step
+before filing, and what stays out is said in the parent's `## Details`, or in
+the body of an issue that has no parent.
 
 ### 3. File in order
 
@@ -348,6 +362,8 @@ takes, and how units are split, merged and moved between tiers.
 
 ## Before you finish
 
+- The requirement was walked as the people who meet the result, and the user
+  saw what the plan leaves out before the first write.
 - The shape came from the tests: one unit is one issue, several are a parent
   with sub-issues, and no issue stands for a pull request.
 - Every step outside the repository that the acceptance depends on is in the
