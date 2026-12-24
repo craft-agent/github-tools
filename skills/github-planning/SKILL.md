@@ -1,6 +1,6 @@
 ---
 name: github-planning
-description: "Use when turning a requirement into a plan on GitHub, or changing a plan that is already there: decide whether the work is one issue or a parent issue with sub-issues, size each sub-issue as a goal that delivers on its own, include the steps that happen outside the repository (an approval, a contract, a vendor's answer, a manual setup), order them with blocked-by, date them with a milestone or a board's Start and Target, write each body in its form, keep the parts not yet decided as board drafts, and file it all. Also when a plan changes before or during the work (a new direction, a decision made in a later issue, a unit added, dropped, split or merged): what to rewrite in a body, when a change takes a comment, what is a relation. Load it with github-issues, and with github-projects for a board: they say how each tool is called. Not for a single bug report, question or idea, starting or tracking the work (Status updates, closing finished issues), or branches and pull requests."
+description: "Use when turning a requirement into a plan on GitHub, or changing a plan that is already there: decide whether the work is one issue or a parent issue with sub-issues, size each sub-issue as one thing that can be used once it lands, include the steps that happen outside the repository (an approval, a contract, a vendor's answer, a manual setup), order them with blocked-by, date them with a milestone or a board's Start and Target, write each body in its form, keep the parts not yet decided as board drafts, and file it all. Also when a plan changes before or during the work (a new direction, a decision made in a later issue, a unit added, dropped, split or merged): what to rewrite in a body, when a change takes a comment, what is a relation. Load it with github-issues, and with github-projects for a board: they say how each tool is called. Not for a single bug report, question or idea, starting or tracking the work (Status updates, closing finished issues), or branches and pull requests."
 metadata:
   toolset: issues
 ---
@@ -57,22 +57,35 @@ Then start from the smallest shape that fits:
 3. **Work that is not decided, or has no repository yet, is a draft** on the
    board (see "The board").
 
-A unit is the smallest goal that delivers something on its own. One pull
-request implements it, or a few that land together. Delivered means complete
-and checkable, not necessarily switched on: a feature that waits for a
-signature before it is turned on is done when it works. Test each candidate:
+A unit is one thing that someone can use, or that another unit can build on,
+once it lands: a command, a page, an endpoint, a pipeline. One pull request
+implements it, or a few that land together. Delivered means complete and
+checkable, not necessarily switched on: a feature that waits for a signature
+before it is turned on is done when it works. Test each candidate:
 
-- **It is too small** when its title names a file, a layer or a step instead
-  of an outcome ("Add the schema"), or when merging it alone would leave
-  something half-built on the default branch. Such a piece is a pull request
-  inside a unit: it becomes a line of that unit's implementation outline.
-- **It is too big** when its acceptance cannot be checked as one list in one
-  sitting, when its parts need an order or dates of their own, or when one
-  part should reach users before the rest. It is a parent, or two units.
+- **It is too small** when its title names a file, a layer or a stage of the
+  build instead of something usable ("Add the schema"), or when merging it
+  alone would leave something half-built on the default branch. Such a piece
+  is a pull request inside a unit: it becomes a line of that unit's
+  implementation outline.
+- **It is too big** when any of these holds. It is a parent, or several
+  units.
+  - A part of it can be used once it lands, before the rest: each command of
+    a tool, each page of a site.
+  - A part of it waits for something the rest does not (a service not yet
+    deployed, an asset, an answer), or another issue waits for one part only.
+  - Its parts need an order or dates of their own, or would reach the default
+    branch weeks apart.
+  - Its acceptance cannot be checked as one list in one sitting.
 
-Never file an issue per pull request. The pull request holds the diff, the
-checks and the review beside its slice of the work, so an issue next to it
-says the same thing twice.
+A title that names an area ("The export page") or needs "and", and an outline
+of more than three pull requests, are signs to look for such a part, never
+reasons to cut by themselves. A flag with its test and its documentation is
+one unit, and so is a form with the action behind it: neither half does
+anything alone.
+
+Never file an issue for a slice of a unit. Its pull request holds the diff,
+the checks and the review, so an issue beside it says the same thing twice.
 
 A plan has two tiers by default: the parent, and units under it. Every leaf
 is a unit. Add a tier between them only when a sub-issue itself splits into
@@ -80,9 +93,12 @@ several goals that each deliver alone. A parent tracks: it has no branch and
 no outline. A requirement that must land in one piece is one unit, not a
 parent.
 
-Blocked by means the later unit cannot start. When a unit can go ahead and
-only its last part waits (the switch-on waits for a signature), do not block
-the unit: make that part a step of its own.
+Blocked by holds between whole issues: until its blockers close nothing of
+the later issue can start, and once the last of them closes all of it can.
+Name every issue it needs, and none that merely comes before it: a later day
+is a date, not a blocker. When only a part waits, or only a part is waited
+for, cut the issue there: the switch-on that waits for a signature is a step
+of its own, and the unit goes ahead.
 
 GitHub allows 100 sub-issues per parent, eight levels deep, and a parent and
 its sub-issues must belong to the same owner. A milestone belongs to one
@@ -365,7 +381,9 @@ takes, and how units are split, merged and moved between tiers.
 - The requirement was walked as the people who meet the result, and the user
   saw what the plan leaves out before the first write.
 - The shape came from the tests: one unit is one issue, several are a parent
-  with sub-issues, and no issue stands for a pull request.
+  with sub-issues, and no issue stands for a slice of a unit.
+- Every blocked-by holds between whole issues, and every issue names each
+  blocker it needs: when the last one closes, all of it can start.
 - Every step outside the repository that the acceptance depends on is in the
   plan, blocks what cannot start without it, and names who does it or who is
   waited on.
