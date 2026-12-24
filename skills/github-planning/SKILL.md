@@ -430,7 +430,8 @@ Read [Changing a plan](references/changing-a-plan.md) before the first write
 to a plan that is already filed. It gives the order of a change, how a body
 is rewritten, when a change takes a comment and how that comment is written,
 what a decision that reaches other issues takes, what each kind of change
-takes, and how units are split, merged and moved between tiers.
+takes, how an issue that holds too much is cut smaller under its own number,
+and how units are split, merged and moved between tiers.
 
 ## Before you finish
 

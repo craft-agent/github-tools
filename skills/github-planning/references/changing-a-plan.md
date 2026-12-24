@@ -120,6 +120,7 @@ The open decisions are settled, and the requirements now say so.
 | a release or a date               | set the milestone or the date; comment only when someone relies on the old one                                     |
 | a unit is added                   | file it under the parent with its blocked-by, and add its line to the parent's `## Plan`                           |
 | a unit is dropped                 | `github_issue_close` with `not_planned` and the reason as its `comment`; remove its `## Plan` line                 |
+| an issue holds too much           | cut it smaller under its own number (see "Cutting a filed issue smaller")                                          |
 | a decision is still missing       | add it to the unit's `## Open decisions`; comment only when someone has to answer it                               |
 | a draft changes                   | `github_project_item_edit` with the rewritten `body` and a dated line under `Notes`                                |
 
@@ -129,9 +130,50 @@ longer needs it (remove the relation) or needs a replacement. A close that
 finds the issue already closed posts no comment; post the reason with
 `github_issue_comment`.
 
+## Cutting a filed issue smaller
+
+An issue that turns out to hold several units or steps (its parts wait on
+different people or days, or another issue waits for one part only) is cut
+as a new plan would have cut it, and keeps its number: other issues, a board
+and people already point at it. A cut is a new split, so say what you will
+change and wait for a yes (see "The order of a change").
+
+Size what is still to do by the tests of the main file: that gives one issue
+for each part, and a parent where the parts need one. A part already done
+gets no issue: what it produced stays in the body as a fact, with its
+evidence. The old number then goes to the first of these there is:
+
+1. the part its branch or pull request delivers;
+2. a parent of just these parts, when the new shape has one;
+3. the part most of what waits for it needs.
+
+The issue is rewritten to hold just that, title included: one part's body, or
+the parent's form with what the parts share in `## Details`. Every other
+part, and a parent the old number did not take, is filed. The rest goes by
+"The order of a change", where:
+
+- **Each new issue** gets what it inherits, copied in (its lines, the
+  decisions and research they rest on), and its own assignee, date and
+  blocked-by. The cut issue keeps its assignee and its dates only for what it
+  still holds.
+- **The `## Plan` above** gains a line for each issue filed beside the cut
+  one, and the cut one's own line is reworded.
+- **Every relation moves to the issue it is about**: what waited for one part
+  is blocked by that part, and what one part waited for blocks that part. Add
+  the new relation before removing the old one, so that nothing looks free to
+  start in between. A parent keeps none.
+- **On a board**, each issue with a day of its own gets its Start and Target,
+  and an item that now has an open blocker goes to Waiting.
+- **A comment on the cut issue**, when it is in use, says which issues follow
+  it and where each part went (see "Writing the comment").
+
 ## Splitting, merging and re-tiering
 
-Nothing is deleted and no parent is left pointing at nothing.
+An issue that only holds too much keeps its number and is cut smaller
+(previous section). The steps here are for the rest: an issue merged into
+another, work divided again along another line, or work moved to another
+repository or tier, where no issue can keep the old number honestly. Nothing
+is deleted and no parent is left pointing at nothing.
 
 1. File the successors first, each with what it inherits copied in
    (requirements, research, decisions), so it reads on its own.
