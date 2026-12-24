@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, relative, sep } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -10,6 +10,12 @@ const SKILLS_DIR = fileURLToPath(new URL("../../skills/", import.meta.url))
 
 /** How the name of a Markdown file ends. */
 const MARKDOWN_ENDING = ".md"
+
+/** A skill whose `SKILL.md` links to a reference of its own. */
+const SKILL_WITH_REFERENCE = "github-planning"
+
+/** That link's target, as the `SKILL.md` writes it. */
+const ITS_REFERENCE = "references/changing-a-plan.md"
 
 /** Every file of the skills, by its path. */
 const files = readdirSync(SKILLS_DIR, { recursive: true, encoding: "utf8" })
@@ -28,6 +34,17 @@ describe("every file of the skills", () => {
       return brokenLinks(path, skillDir).map((problem) => `${inSkills(path)}: ${problem}`)
     })
     expect(broken).toEqual([])
+  })
+
+  test("reads a link that is there: a skill copied without its reference is found broken", () => {
+    const dir = mkdtempSync(join(tmpdir(), "skill-links-"))
+    try {
+      const copy = join(dir, "SKILL.md")
+      writeFileSync(copy, readFileSync(join(SKILLS_DIR, SKILL_WITH_REFERENCE, "SKILL.md")))
+      expect(brokenLinks(copy, dir)).toContain(`${ITS_REFERENCE}: no such file`)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 
