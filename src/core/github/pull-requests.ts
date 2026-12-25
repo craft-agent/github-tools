@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { ToolError, isToolError } from "../errors"
 import { graphql, paginate, type Vars } from "../gh"
-import type { RefContext, RepoName } from "../refs"
+import { SHA_PATTERN, type RefContext, type RepoName } from "../refs"
 import {
   checkBucket,
   checksSummarySchema,
@@ -11,6 +11,7 @@ import {
   type ChecksSummary,
 } from "./checks"
 import { stateWord } from "./issues"
+import { repositoryNotFound } from "./repository"
 
 const PREVIEW_LABELS = 30
 const PREVIEW_ASSIGNEES = 20
@@ -20,6 +21,8 @@ const MAX_LINKED = 20
 const MAX_THREADS = 100
 const MAX_CONTEXTS = 100
 const MAX_SEARCH_PAGE = 100
+/** The most pull requests read for one commit. */
+export const MAX_COMMIT_PULL_REQUESTS = 20
 const STATE_DESCRIPTION = "open, closed or merged."
 
 export const pullRequestRowSchema = z.object({
@@ -139,6 +142,7 @@ export type ClosingIssue = z.output<typeof closingIssueSchema>
 export type PullRequestDetail = z.output<typeof pullRequestDetailSchema>
 export type PullRequestRow = z.output<typeof pullRequestRowSchema>
 export type CheckRunRow = z.output<typeof checkRunSchema>
+export type CommitPullRequest = PullRequestRow & { closing_issues: ClosingIssue[] }
 export type PullRequestRef = { repo: RepoName; number: number }
 
 /** What a pull request write needs to know of the pull request before or after it changes it. */
@@ -275,6 +279,7 @@ type RawChecksPullRequest = Pick<
 }
 
 const ROW_FIELDS = `number title url state isDraft author{login} baseRefName headRefName reviewDecision labels(first:${ROW_LABELS}){nodes{name}} assignees(first:${ROW_ASSIGNEES}){nodes{login}} milestone{title} updatedAt`
+const CLOSING_ISSUES_FIELD = `closingIssuesReferences(first:${MAX_LINKED}){nodes{number title url state repository{nameWithOwner}}}`
 const DETAIL_QUERY = `query($owner:String!,$name:String!,$n:Int!,$comments:Int!,$withComments:Boolean!){repository(owner:$owner,name:$name){pullRequest(number:$n){
   id number title url state isDraft body author{login} createdAt updatedAt mergedAt closedAt
   baseRefName headRefName headRefOid headRepository{nameWithOwner} isCrossRepository
@@ -313,6 +318,8 @@ const MERGE_STATE_QUERY = `query($owner:String!,$name:String!,$n:Int!){repositor
 }}}`
 
 const MERGE_METHODS_QUERY = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}}`
+
+const COMMIT_PULL_REQUESTS_QUERY = `query($owner:String!,$name:String!,$sha:String!){repository(owner:$owner,name:$name){object(expression:$sha){... on Commit{oid associatedPullRequests(first:${MAX_COMMIT_PULL_REQUESTS}){pageInfo{hasNextPage} nodes{${ROW_FIELDS} ${CLOSING_ISSUES_FIELD}}}}}}}`
 
 /** Plain ISSUE search keeps every qualifier, including the repository, scoped across OR expressions. */
 const SEARCH_QUERY = `query($q:String!,$first:Int!,$after:String){search(type:ISSUE,query:$q,first:$first,after:$after){pageInfo{hasNextPage endCursor} nodes{... on PullRequest{${ROW_FIELDS}}}}}`
@@ -354,6 +361,14 @@ function pullRequestNotFound(repo: RepoName, number: number, cause?: unknown): T
     "not_found",
     `Pull request ${repo.full}#${number} was not found: it does not exist, is an issue, or the viewer cannot see it.`,
     { cause },
+  )
+}
+
+function commitNotFound(repo: RepoName, sha: string): ToolError {
+  const short = SHA_PATTERN.test(sha) ? "" : " the short SHA fits several objects (pass the full one),"
+  return new ToolError(
+    "not_found",
+    `Commit ${sha} was not found in ${repo.full}: it is not on GitHub,${short} or the viewer cannot see it.`,
   )
 }
 
@@ -619,15 +634,46 @@ export async function readMergeMethods(repo: RepoName, ctx: RefContext): Promise
     repository?: { mergeCommitAllowed: boolean; squashMergeAllowed: boolean; rebaseMergeAllowed: boolean } | null
   } | null>(MERGE_METHODS_QUERY, { owner: repo.owner, name: repo.name }, ctx)
   const settings = data?.repository
-  if (!settings) {
-    throw new ToolError("not_found", `Repository ${repo.full} was not found, or the viewer cannot see it.`)
-  }
+  if (!settings) throw repositoryNotFound(repo.full)
   const allowed: Record<MergeMethod, boolean> = {
     merge: settings.mergeCommitAllowed,
     squash: settings.squashMergeAllowed,
     rebase: settings.rebaseMergeAllowed,
   }
   return MERGE_METHODS.filter((method) => allowed[method])
+}
+
+/**
+ * The pull requests GitHub associates with a commit, in GitHub's order, from one
+ * read. A name that resolves to anything but a commit starting with `sha` is `not_found`.
+ */
+export async function readCommitPullRequests(
+  repo: RepoName,
+  sha: string,
+  ctx: RefContext,
+): Promise<{ commit: string; pull_requests: CommitPullRequest[]; truncated: boolean }> {
+  const data = await graphql<{
+    repository?: {
+      object?: {
+        oid?: string
+        associatedPullRequests?: Connection<RawRow & Pick<RawPullRequest, "closingIssuesReferences">> & {
+          pageInfo: { hasNextPage: boolean }
+        }
+      } | null
+    } | null
+  } | null>(COMMIT_PULL_REQUESTS_QUERY, { owner: repo.owner, name: repo.name, sha }, ctx)
+  const repository = data?.repository
+  if (!repository) throw repositoryNotFound(repo.full)
+  const commit = repository.object
+  if (!commit?.oid || !commit.oid.toLowerCase().startsWith(sha.toLowerCase())) throw commitNotFound(repo, sha)
+  return {
+    commit: commit.oid,
+    pull_requests: nodesOf(commit.associatedPullRequests).map((pull) => ({
+      ...row(pull),
+      closing_issues: closingIssues(pull),
+    })),
+    truncated: Boolean(commit.associatedPullRequests?.pageInfo.hasNextPage),
+  }
 }
 
 /** Matching pull requests, at most `limit`; the caller builds and checks the query. */

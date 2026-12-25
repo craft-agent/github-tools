@@ -28,20 +28,20 @@ organization's repositories have them; `list` filters by one with
 
 ## Pull requests and stacks (`pull_requests`)
 
-| Tool                  | What it does                                                                                                                                           | Class          |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
-| `github_pr_read`      | `view` one pull request in full, `list` a repository's pull requests, read its `checks` (waiting up to 45 seconds, with failed job logs) or its `diff` | read           |
-| `github_pr_create`    | open a pull request from a pushed branch, with labels, assignees, reviewers, milestone, closing issues, a board and attachments                        | add            |
-| `github_pr_edit`      | change the title, body (or append to it), base, labels, assignees, reviewers, milestone or closing issues                                              | overwrite      |
-| `github_pr_comment`   | comment, with attachments                                                                                                                              | add            |
-| `github_pr_review`    | approve, request changes or comment, with line comments                                                                                                | add            |
-| `github_pr_ready`     | mark ready for review, or turn back into a draft                                                                                                       | idempotent     |
-| `github_pr_close`     | close                                                                                                                                                  | overwrite      |
-| `github_pr_reopen`    | reopen a closed pull request                                                                                                                           | overwrite      |
-| `github_pr_merge`     | merge, with the open layers below it in a stack when asked                                                                                             | administrative |
-| `github_stack_read`   | `view` a native stack by its number or a pull request in it, or `list` a repository's stacks                                                           | read           |
-| `github_stack_link`   | join pull requests into a stack, or add them on top of one                                                                                             | idempotent     |
-| `github_stack_unlink` | dissolve a stack, leaving its pull requests open                                                                                                       | overwrite      |
+| Tool                  | What it does                                                                                                                                                                                                               | Class          |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `github_pr_read`      | `view` one pull request in full, `list` a repository's pull requests, read its `checks` (waiting up to 45 seconds, with failed job logs) or its `diff`, or find the pull requests of a `commit` with the issues they close | read           |
+| `github_pr_create`    | open a pull request from a pushed branch, with labels, assignees, reviewers, milestone, closing issues, a board and attachments                                                                                            | add            |
+| `github_pr_edit`      | change the title, body (or append to it), base, labels, assignees, reviewers, milestone or closing issues                                                                                                                  | overwrite      |
+| `github_pr_comment`   | comment, with attachments                                                                                                                                                                                                  | add            |
+| `github_pr_review`    | approve, request changes or comment, with line comments                                                                                                                                                                    | add            |
+| `github_pr_ready`     | mark ready for review, or turn back into a draft                                                                                                                                                                           | idempotent     |
+| `github_pr_close`     | close                                                                                                                                                                                                                      | overwrite      |
+| `github_pr_reopen`    | reopen a closed pull request                                                                                                                                                                                               | overwrite      |
+| `github_pr_merge`     | merge, with the open layers below it in a stack when asked                                                                                                                                                                 | administrative |
+| `github_stack_read`   | `view` a native stack by its number or a pull request in it, or `list` a repository's stacks                                                                                                                               | read           |
+| `github_stack_link`   | join pull requests into a stack, or add them on top of one                                                                                                                                                                 | idempotent     |
+| `github_stack_unlink` | dissolve a stack, leaving its pull requests open                                                                                                                                                                           | overwrite      |
 
 The skill is
 [`github-pull-requests`](../skills/github-pull-requests/SKILL.md), shown as

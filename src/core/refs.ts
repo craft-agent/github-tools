@@ -16,6 +16,8 @@ const GIT_CONFIG_ENV = ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NO
 export const OWNER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/
 /** A full commit SHA: 40 hexadecimal digits, either case. */
 export const SHA_PATTERN = /^[0-9a-f]{40}$/i
+/** A commit SHA, short or full: 7 to 40 hexadecimal digits, either case. */
+export const COMMIT_REF_PATTERN = /^[0-9a-f]{7,40}$/i
 /** How many characters of a commit SHA a message shows. */
 const SHORT_SHA_LENGTH = 12
 const NAME_PATTERN = /^[A-Za-z0-9._-]+$/
