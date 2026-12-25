@@ -288,7 +288,7 @@ const DETAIL_QUERY = `query($owner:String!,$name:String!,$n:Int!,$comments:Int!,
   reviewRequests(first:${MAX_LINKED}){nodes{requestedReviewer{__typename ... on User{login} ... on Team{combinedSlug} ... on Bot{login} ... on Mannequin{login}}}}
   latestReviews(first:${MAX_LINKED}){nodes{author{login} state submittedAt}}
   reviewThreads(first:${MAX_THREADS}){totalCount nodes{isResolved isOutdated path line comments(first:1){nodes{author{login} body url}}}}
-  closingIssuesReferences(first:${MAX_LINKED}){nodes{number title url state repository{nameWithOwner}}}
+  ${CLOSING_ISSUES_FIELD}
   autoMergeRequest{mergeMethod enabledBy{login}}
   stack{number size} stackEntry{position}
   projectItems(first:${MAX_LINKED}){nodes{id isArchived project{number title url}}}
@@ -304,7 +304,7 @@ const CHECKS_QUERY = `query($owner:String!,$name:String!,$n:Int!){repository(own
 
 const STATE_QUERY = `query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){
   id number url state isDraft body author{login} baseRefName headRefName headRefOid
-  closingIssuesReferences(first:${MAX_LINKED}){nodes{number title url state repository{nameWithOwner}}}
+  ${CLOSING_ISSUES_FIELD}
 }}}`
 
 const HEADING_QUERY = `query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){
