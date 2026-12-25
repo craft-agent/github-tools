@@ -6,6 +6,8 @@ import {
   createRule,
   expectedStack,
   inStack,
+  missingPullRule,
+  pullReads,
   pullRule,
   rawFullStack,
   rawStack,
@@ -82,22 +84,19 @@ describe("the stack shape", () => {
 })
 
 describe("the API version", () => {
-  test("every call sends the version header", async () => {
+  test("every REST call sends the version header", async () => {
     const installed = useFake([
       stackRule(5, rawFullStack(5, [101, 102])),
       stackPageRule(1, []),
-      pullRule(101, null),
       createRule(rawFullStack(5, [101, 102])),
       unstackRule(5),
     ])
     await readStack(REPO, 5, CTX)
     await listStacks(REPO, { openOnly: true, limit: 5 }, CTX)
-    await stackOfPull(REPO, 101, CTX)
-    await readPullForStack(REPO, 101, CTX)
     await createStack(REPO, [101, 102], CTX)
     await unstack(REPO, 5, CTX)
     const calls = restCalls(installed)
-    expect(calls).toHaveLength(6)
+    expect(calls).toHaveLength(4)
     for (const args of calls) {
       const at = args.indexOf("-H")
       expect(args.slice(at, at + 2)).toEqual(VERSION_HEADER)
@@ -155,15 +154,15 @@ describe("listing", () => {
 
 describe("pull requests", () => {
   test("the stack of a pull request is its number, or null", async () => {
-    useFake([pullRule(101, null, inStack(5, 1, 2)), pullRule(103, null)])
+    useFake([pullRule(101, null, inStack(5, 1)), pullRule(103, null)])
     expect(await stackOfPull(REPO, 101, CTX)).toBe(5)
     expect(await stackOfPull(REPO, 103, CTX)).toBeNull()
   })
 
   test("a pull request is read with its state word, branches and place", async () => {
     useFake([
-      pullRule(101, null, { ...inStack(5, 2, 3), state: "closed", merged_at: "2026-11-02T00:00:00Z", draft: true }),
-      pullRule(102, 101, { head: { ref: "feature-102", sha: "sha-102", repo: null } }),
+      pullRule(101, null, { ...inStack(5, 2), state: "MERGED", isDraft: true }),
+      pullRule(102, 101, { headRepository: null }),
     ])
     expect(await readPullForStack(REPO, 101, CTX)).toEqual({
       number: 101,
@@ -185,10 +184,18 @@ describe("pull requests", () => {
   })
 
   test("a pull request that does not exist is not_found", async () => {
-    useFake([stackFailureRule("pulls/9$", "Not Found (HTTP 404)")])
+    useFake([missingPullRule(9)])
     const error = await failure(readPullForStack(REPO, 9, CTX))
     expect(error.code).toBe("not_found")
     expect(error.message).toContain("octo/hello#9")
+  })
+
+  test("the stack is read without the REST pull request, which may leave its stack out", async () => {
+    const installed = useFake([pullRule(101, null, inStack(5, 1))])
+    expect(await stackOfPull(REPO, 101, CTX)).toBe(5)
+    expect(await readPullForStack(REPO, 101, CTX)).toMatchObject({ stack: 5, position: 1 })
+    expect(apiPaths(installed)).toEqual([])
+    expect(pullReads(installed)).toEqual([101, 101])
   })
 })
 

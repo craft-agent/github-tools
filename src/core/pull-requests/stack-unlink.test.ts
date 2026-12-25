@@ -4,6 +4,7 @@ import {
   apiPaths,
   expectedStack,
   inStack,
+  pullReads,
   pullRule,
   rawFullStack,
   stackFailureRule,
@@ -38,12 +39,13 @@ describe("taking a stack apart", () => {
   test("by pull request: the stack is found through the pull request", async () => {
     const installed = use([
       repositoryRule(),
-      pullRule(102, 101, inStack(5, 2, 3)),
+      pullRule(102, 101, inStack(5, 2)),
       stackRule(5, rawFullStack(5, [101, 102, 103])),
       unstackRule(5),
     ])
     expect(await run({ pr: "#102" })).toMatchObject({ stack_number: 5, removed: [101, 102, 103], changed: true })
-    expect(apiPaths(installed)).toEqual(["repos/octo/hello/pulls/102", "repos/octo/hello/stacks/5", UNSTACK])
+    expect(apiPaths(installed)).toEqual(["repos/octo/hello/stacks/5", UNSTACK])
+    expect(pullReads(installed)).toEqual([102])
   })
 
   test("merged pull requests stay: removed lists the ones that left and remaining the ones that stayed", async () => {
@@ -72,10 +74,7 @@ describe("taking a stack apart", () => {
   })
 
   test("a pull request URL names its own repository", async () => {
-    const installed = use([
-      repositoryRule({ repo: "other/thing" }),
-      { match: "repos/other/thing/pulls/7$", stdout: JSON.stringify({ stack: null }) },
-    ])
+    const installed = use([repositoryRule({ repo: "other/thing" }), pullRule(7, null, {}, "other/thing")])
     expect(await run({ pr: "https://github.com/other/thing/pull/7" })).toMatchObject({
       repo: "other/thing",
       changed: false,
@@ -95,7 +94,8 @@ describe("nothing to take apart", () => {
       changed: false,
       foreign: false,
     })
-    expect(apiPaths(installed)).toEqual(["repos/octo/hello/pulls/41"])
+    expect(apiPaths(installed)).toEqual([])
+    expect(pullReads(installed)).toEqual([41])
   })
 
   test("a stack that does not exist is not_found, and nothing is written", async () => {
@@ -124,6 +124,7 @@ describe("refusals", () => {
     const installed = use([repositoryRule({ permission: "READ" }), stackRule(5, rawFullStack(5, [101, 102]))])
     expect((await failure(run({ stack: 5 }))).code).toBe("forbidden")
     expect(apiPaths(installed)).toEqual([])
+    expect(pullReads(installed)).toEqual([])
   })
 
   test("a collision with another change is stale", async () => {

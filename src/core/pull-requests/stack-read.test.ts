@@ -4,6 +4,8 @@ import {
   apiPaths,
   expectedStack,
   inStack,
+  missingPullRule,
+  pullReads,
   pullRule,
   rawFullStack,
   rawStack,
@@ -27,20 +29,22 @@ describe("view", () => {
   })
 
   test("by pull request finds the stack through the pull request", async () => {
-    const installed = use([pullRule(102, 101, inStack(5, 2, 3)), stackRule(5, rawFullStack(5, [101, 102, 103]))])
+    const installed = use([pullRule(102, 101, inStack(5, 2)), stackRule(5, rawFullStack(5, [101, 102, 103]))])
     const result = await run({ method: "view", pr: "#102" })
     expect(result.stack).toEqual(expectedStack(5, [101, 102, 103]))
-    expect(apiPaths(installed)).toEqual(["repos/octo/hello/pulls/102", "repos/octo/hello/stacks/5"])
+    expect(apiPaths(installed)).toEqual(["repos/octo/hello/stacks/5"])
+    expect(pullReads(installed)).toEqual([102])
   })
 
   test("a pull request in no stack gives stack null, not an error", async () => {
     const installed = use([pullRule(41, null)])
     expect(await run({ method: "view", pr: "41" })).toEqual({ repo: "octo/hello", stack: null })
-    expect(apiPaths(installed)).toEqual(["repos/octo/hello/pulls/41"])
+    expect(apiPaths(installed)).toEqual([])
+    expect(pullReads(installed)).toEqual([41])
   })
 
   test("a pull request URL names its own repository", async () => {
-    use([{ match: "repos/other/thing/pulls/7$", stdout: JSON.stringify({ stack: null }) }])
+    use([pullRule(7, null, {}, "other/thing")])
     expect(await run({ method: "view", pr: "https://github.com/other/thing/pull/7" })).toEqual({
       repo: "other/thing",
       stack: null,
@@ -55,7 +59,7 @@ describe("view", () => {
   })
 
   test("a pull request that does not exist is not_found", async () => {
-    use([stackFailureRule("pulls/9$", "Not Found (HTTP 404)")])
+    use([missingPullRule(9)])
     expect((await failure(run({ method: "view", pr: "9" }))).code).toBe("not_found")
   })
 
@@ -64,6 +68,7 @@ describe("view", () => {
     const error = await failure(run({ method: "view", pr: "https://github.com/octo/hello/issues/7" }))
     expect(error.code).toBe("invalid_argument")
     expect(apiPaths(installed)).toEqual([])
+    expect(pullReads(installed)).toEqual([])
   })
 
   test.each([
@@ -76,6 +81,7 @@ describe("view", () => {
     expect(error.code).toBe("invalid_argument")
     expect(error.message).toContain("exactly one of `stack`")
     expect(apiPaths(installed)).toEqual([])
+    expect(pullReads(installed)).toEqual([])
   })
 })
 

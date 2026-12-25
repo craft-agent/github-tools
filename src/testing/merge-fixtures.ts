@@ -32,7 +32,7 @@ export const rawMergeState = (number: number, extra: Extra = {}) => ({
 })
 
 /** The part of the merge state reply that puts the pull request at `position` of stack `stack`. */
-export const stackedAt = (stack: number, position: number) => ({ stack: { number: stack }, stackEntry: { position } })
+export { inStack as stackedAt } from "./stack-fixtures"
 
 /** The part of the merge state reply of a pull request that merged. */
 export const mergedState = (number: number) => ({ state: "MERGED", mergeCommit: { oid: mergeSha(number) } })

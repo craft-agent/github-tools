@@ -349,7 +349,7 @@ function closingIssues(pull: Pick<RawPullRequest, "closingIssuesReferences">): C
   }))
 }
 
-export function pullRequestNotFound(repo: RepoName, number: number, cause?: unknown): ToolError {
+function pullRequestNotFound(repo: RepoName, number: number, cause?: unknown): ToolError {
   return new ToolError(
     "not_found",
     `Pull request ${repo.full}#${number} was not found: it does not exist, is an issue, or the viewer cannot see it.`,
@@ -358,7 +358,12 @@ export function pullRequestNotFound(repo: RepoName, number: number, cause?: unkn
 }
 
 /** The pull request a query selects with `$owner`, `$name` and `$n`; one that is missing or hidden is `not_found`. */
-async function readPullRequestNode<T>(query: string, ref: PullRequestRef, vars: Vars, ctx: RefContext): Promise<T> {
+export async function readPullRequestNode<T>(
+  query: string,
+  ref: PullRequestRef,
+  vars: Vars,
+  ctx: RefContext,
+): Promise<T> {
   let data: { repository?: { pullRequest?: T | null } | null } | null
   try {
     data = await graphql(query, { owner: ref.repo.owner, name: ref.repo.name, n: ref.number, ...vars }, ctx)
