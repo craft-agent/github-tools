@@ -6,6 +6,7 @@ export { apiCalls, failure, searchedFor, variable } from "./issue-fixtures"
 
 export const DETAIL = "reviewThreads\\(first"
 export const SEARCH = "search\\(type:ISSUE"
+export const COMMIT_PULLS = "associatedPullRequests\\(first"
 
 export const rawRow = (number: number, extra: Record<string, unknown> = {}) => ({
   number,
@@ -223,6 +224,10 @@ export const EXPECTED_PULL_REQUEST: PullRequestDetail = {
 export const detailRule = (pullRequest: unknown = rawPullRequest()): GhRule => ({
   match: DETAIL,
   stdout: gqlReply({ repository: { pullRequest } }),
+})
+export const commitPullsRule = (object: unknown): GhRule => ({
+  match: COMMIT_PULLS,
+  stdout: gqlReply({ repository: { object } }),
 })
 /** Tokens only the checks query, the head query, a job log read, a run listing and a files page hold, for fake `gh` rules. */
 export const CHECKS = "checkSuite\\{workflowRun"

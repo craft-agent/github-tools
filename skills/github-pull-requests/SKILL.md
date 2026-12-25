@@ -1,6 +1,6 @@
 ---
 name: github-pull-requests
-description: "Use when reading or changing GitHub pull requests or native stacks through the github_pr_* and github_stack_* tools: view or list pull requests, read their checks (waiting for CI, failed job logs) or diff, open a pull request from a pushed branch, edit its title, body, base, labels, assignees, reviewers, milestone or closing issues, comment, post a review, mark it ready or draft, close, reopen or merge it, attach images or videos, and read, link or unlink a stack of pull requests. Covers references, exact commits (head_sha), waiting, closing issues, stacked merges, partial failures and error codes. Not for pushing branches or making commits, issues themselves, or project boards."
+description: "Use when reading or changing GitHub pull requests or native stacks through the github_pr_* and github_stack_* tools: view or list pull requests, read their checks (waiting for CI, failed job logs) or diff, find the pull requests that brought in a commit and the issues they closed, open a pull request from a pushed branch, edit its title, body, base, labels, assignees, reviewers, milestone or closing issues, comment, post a review, mark it ready or draft, close, reopen or merge it, attach images or videos, and read, link or unlink a stack of pull requests. Covers references, exact commits (head_sha), waiting, closing issues, stacked merges, partial failures and error codes. Not for pushing branches or making commits, issues themselves, or project boards."
 metadata:
   toolset: pull_requests
 ---
@@ -13,7 +13,7 @@ ending in `github_pr_…` or `github_stack_…` is the tool meant here.
 
 | Tool                  | Does                                                                | Writes                    |
 | --------------------- | ------------------------------------------------------------------- | ------------------------- |
-| `github_pr_read`      | `method: "view"`, `"list"`, `"checks"` (waits for CI) or `"diff"`   | no                        |
+| `github_pr_read`      | `method: "view"`, `"list"`, `"checks"`, `"diff"` or `"commit"`      | no                        |
 | `github_pr_create`    | opens a pull request from a pushed branch                           | adds                      |
 | `github_pr_edit`      | title, body, base, labels, assignees, reviewers, milestone, closing | overwrites                |
 | `github_pr_comment`   | comments                                                            | adds                      |
@@ -63,6 +63,25 @@ or URL is refused, so a pull request is never mistaken for an issue.
 - **`diff`** returns the changed files with their patches; `paths` keeps files
   at or under the given paths, `patch: false` lists the files only. Past 60 000
   characters of patches, later files come without one (`patches_truncated`).
+- **`commit`** answers why a commit is there: from its SHA, the pull requests
+  that brought it in, each with the issues it closes (`closing_issues`).
+
+### From a commit to its pull request
+
+When a line, a blame or a bisect leads to a commit, call `commit` with its
+SHA, short (from 7 characters) or full, then `view` the pull request, or read
+the issue, for the reasons. It finds a squash or rebase merge too, whose commit
+is not on the pull request's branch; searching for the SHA with `list` may
+not.
+
+- Read `state`: GitHub lists merged pull requests, and open ones whose branch
+  is in the same repository.
+- An empty `pull_requests` means none of those holds the commit, such as one
+  pushed straight to the default branch. An open pull request from a fork, or
+  one closed without merging, is not listed: look for those with `list`.
+- `not_found` means GitHub does not have the commit: it may not be pushed, or
+  `repo` names the wrong repository. A short SHA that fits several objects reads
+  the same, so try the full one. Branch and tag names are refused.
 
 ### Waiting for checks
 

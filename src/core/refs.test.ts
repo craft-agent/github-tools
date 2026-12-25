@@ -13,7 +13,15 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { tempRepo, type TempRepo } from "../testing/git-repo"
 import { isToolError } from "./errors"
-import { parseNumberRef, parseRepo, repoFromOrigin, resolveRepo, SHA_PATTERN, shortSha } from "./refs"
+import {
+  COMMIT_REF_PATTERN,
+  parseNumberRef,
+  parseRepo,
+  repoFromOrigin,
+  resolveRepo,
+  SHA_PATTERN,
+  shortSha,
+} from "./refs"
 
 const repos: TempRepo[] = []
 const scratchDirs: string[] = []
@@ -435,5 +443,17 @@ describe("SHA_PATTERN and shortSha", () => {
 
   test("shortSha returns the first 12 characters", () => {
     expect(shortSha(sha)).toBe("0123456789ab")
+  })
+})
+
+describe("COMMIT_REF_PATTERN", () => {
+  const sha = "0123456789abcdef0123456789abcdef01234567"
+
+  test.each([sha.slice(0, 7), sha.slice(0, 12), sha, sha.toUpperCase()])("accepts %p", (value) => {
+    expect(COMMIT_REF_PATTERN.test(value)).toBe(true)
+  })
+
+  test.each([sha.slice(0, 6), `${sha}8`, "012345g", "main"])("rejects %p", (value) => {
+    expect(COMMIT_REF_PATTERN.test(value)).toBe(false)
   })
 })
