@@ -2,9 +2,15 @@ import { z } from "zod"
 import { ToolError, isToolError } from "../errors"
 import { ghJson } from "../gh"
 import type { RefContext, RepoName } from "../refs"
-import { pullRequestNotFound } from "./pull-requests"
+import { stateWord } from "./issues"
+import { readPullRequestNode } from "./pull-requests"
 
-/** Native stacks of pull requests over GitHub's REST API, which serves them under a dated API version. */
+/**
+ * Native stacks of pull requests. The stacks come from GitHub's REST API, which
+ * serves them under a dated API version. A pull request's place in a stack is
+ * read through GraphQL, because the REST pull request can leave its `stack`
+ * field out, which looks the same as being in no stack.
+ */
 
 /** The API version every stack call sends; the stack endpoints exist only under it. */
 export const STACK_API_VERSION = "2026-03-10"
@@ -13,6 +19,9 @@ const VERSION_HEADER = ["-H", `X-GitHub-Api-Version: ${STACK_API_VERSION}`]
 const STACKS_PAGE_SIZE = 100
 const MAX_STACK_PAGES = 10
 const CONFLICT_FAILURE = /http 409/i
+const STACK_PULL_QUERY = `query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){
+  state isDraft baseRefName headRefName headRefOid headRepository{nameWithOwner} stack{number} stackEntry{position}
+}}}`
 
 export const stackLayerSchema = z.object({
   position: z.number().int().describe("1 is the bottom of the stack."),
@@ -66,14 +75,16 @@ type RawStackPull = {
 type RawStack = { number: number; base: { ref: string }; open: boolean; pull_requests: RawStackPull[] }
 type RawPull = {
   state: string
-  draft?: boolean
-  merged_at?: string | null
-  base: { ref: string }
-  head: { ref: string; sha: string; repo?: { full_name: string } | null }
-  stack?: { number: number; position: number } | null
+  isDraft: boolean
+  baseRefName: string
+  headRefName: string
+  headRefOid: string
+  headRepository?: { nameWithOwner: string } | null
+  stack?: { number: number } | null
+  stackEntry?: { position: number } | null
 }
 
-function pullState(raw: Pick<RawPull, "state" | "merged_at">): PullState {
+function pullState(raw: Pick<RawStackPull, "state" | "merged_at">): PullState {
   if (raw.merged_at) return "merged"
   return raw.state === "open" ? "open" : "closed"
 }
@@ -177,16 +188,8 @@ export async function readStack(repo: RepoName, number: number, ctx: RefContext)
   )
 }
 
-async function readPull(repo: RepoName, number: number, ctx: RefContext): Promise<RawPull> {
-  let pull: RawPull | null
-  try {
-    pull = await request<RawPull>("GET", `repos/${repo.full}/pulls/${number}`, ctx)
-  } catch (error) {
-    if (isToolError(error) && error.code === "not_found") throw pullRequestNotFound(repo, number, error)
-    throw error
-  }
-  if (!pull) throw pullRequestNotFound(repo, number)
-  return pull
+function readPull(repo: RepoName, number: number, ctx: RefContext): Promise<RawPull> {
+  return readPullRequestNode<RawPull>(STACK_PULL_QUERY, { repo, number }, {}, ctx)
 }
 
 /** The number of the stack a pull request is in; `null` when it is in none. */
@@ -199,14 +202,14 @@ export async function readPullForStack(repo: RepoName, number: number, ctx: RefC
   const pull = await readPull(repo, number, ctx)
   return {
     number,
-    state: pullState(pull),
-    draft: Boolean(pull.draft),
-    base: pull.base.ref,
-    head: pull.head.ref,
-    head_sha: pull.head.sha,
-    head_repo: pull.head.repo?.full_name ?? null,
+    state: stateWord(pull.state) as PullState,
+    draft: pull.isDraft,
+    base: pull.baseRefName,
+    head: pull.headRefName,
+    head_sha: pull.headRefOid,
+    head_repo: pull.headRepository?.nameWithOwner ?? null,
     stack: pull.stack?.number ?? null,
-    position: pull.stack?.position ?? null,
+    position: pull.stackEntry?.position ?? null,
   }
 }
 

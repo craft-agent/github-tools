@@ -1,7 +1,8 @@
 import type { FakeGh, GhRule } from "./fake-gh"
+import { gqlErrors, gqlReply } from "./gql"
 import { sent } from "./write-fixtures"
 
-/** Replies of GitHub's stack REST API for `octo/hello`, what the stack tools make of them, and a view of the calls a fake `gh` saw. */
+/** Replies of GitHub's stack REST API and of the query that reads a pull request's place in a stack, what the stack tools make of them, and a view of the calls a fake `gh` saw. */
 
 type Extra = Record<string, unknown>
 
@@ -86,29 +87,50 @@ export const expectedStack = (
   })),
 })
 
-/** `GET pulls/<n>`: an open pull request of `octo/hello` based on the head of `below` (the stack's base for none). */
-export const pullRule = (number: number, below: number | null, extra: Extra = {}): GhRule => ({
-  match: `repos/octo/hello/pulls/${number}$`,
-  stdout: JSON.stringify({
-    number,
-    state: "open",
-    draft: false,
-    merged_at: null,
-    base: { ref: below === null ? STACK_BASE : headRef(below) },
-    head: { ref: headRef(number), sha: `sha-${number}`, repo: { full_name: "octo/hello" } },
-    stack: null,
-    ...extra,
+/** A token only the query that reads a pull request's place in a stack holds. */
+export const STACK_PULL = "headRepository\\{nameWithOwner\\} stack\\{number\\}"
+
+const stackPullMatch = (number: number, repo: string): string => {
+  const [owner, name] = repo.split("/")
+  return `${STACK_PULL}[\\s\\S]* owner=${owner} -f name=${name} -F n=${number}$`
+}
+
+/** The stack query for one pull request: open, in `repo`, based on the head of `below` (the stack's base for none). */
+export const pullRule = (number: number, below: number | null, extra: Extra = {}, repo = "octo/hello"): GhRule => ({
+  match: stackPullMatch(number, repo),
+  stdout: gqlReply({
+    repository: {
+      pullRequest: {
+        state: "OPEN",
+        isDraft: false,
+        baseRefName: below === null ? STACK_BASE : headRef(below),
+        headRefName: headRef(number),
+        headRefOid: `sha-${number}`,
+        headRepository: { nameWithOwner: repo },
+        stack: null,
+        stackEntry: null,
+        ...extra,
+      },
+    },
   }),
 })
 
-/** `GET pulls/<n>` for pull requests that chain bottom to top; `extra` adjusts the reply of single ones. */
+/** The stack query for a pull request of `octo/hello` that does not exist. */
+export const missingPullRule = (number: number): GhRule => ({
+  match: stackPullMatch(number, "octo/hello"),
+  stdout: gqlErrors(
+    [{ type: "NOT_FOUND", message: `Could not resolve to a PullRequest with the number of ${number}.` }],
+    { repository: { pullRequest: null } },
+  ),
+  code: 1,
+})
+
+/** The stack query for pull requests that chain bottom to top; `extra` adjusts the reply of single ones. */
 export const chainRules = (numbers: readonly number[], extra: Record<number, Extra> = {}): GhRule[] =>
   numbers.map((number, index) => pullRule(number, numbers[index - 1] ?? null, extra[number]))
 
-/** The `stack` field of a pull request that is the `position`th of stack `number`. */
-export const inStack = (number: number, position: number, size = position) => ({
-  stack: { number, position, size, id: 9000 + number, base: { ref: STACK_BASE, sha: "base-sha" } },
-})
+/** The part of a pull request query reply that puts it at `position` of stack `number`. */
+export const inStack = (number: number, position: number) => ({ stack: { number }, stackEntry: { position } })
 
 export const stackRule = (number: number, stack: unknown): GhRule => ({
   match: `repos/octo/hello/stacks/${number}$`,
@@ -156,6 +178,12 @@ export function stackPosts(installed: FakeGh): { path: string; body: unknown }[]
       : [],
   )
 }
+
+/** The numbers of the pull requests the stack query read, in call order. */
+export const pullReads = (installed: FakeGh): number[] =>
+  sent(installed)
+    .filter((args) => new RegExp(STACK_PULL).test(args.join(" ")))
+    .map((args) => Number(args.at(-1)!.slice("n=".length)))
 
 /** Every `gh api` call that went out, as the path it asked for. */
 export const apiPaths = (installed: FakeGh): string[] =>

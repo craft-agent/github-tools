@@ -337,7 +337,7 @@ export const DESCRIBE_CASES = {
     tool: stackLink,
     args: { prs: [102, 103] },
     rules: [
-      ...chainRules([102, 103], { 102: inStack(5, 2, 2) }),
+      ...chainRules([102, 103], { 102: inStack(5, 2) }),
       stackRule(5, rawFullStack(5, [101, 102])),
       layerRule(103, "Third layer"),
     ],
@@ -347,7 +347,7 @@ export const DESCRIBE_CASES = {
     tool: stackLink,
     args: { prs: [101, 102] },
     rules: [
-      ...chainRules([101, 102], { 101: inStack(5, 1, 2), 102: inStack(5, 2, 2) }),
+      ...chainRules([101, 102], { 101: inStack(5, 1), 102: inStack(5, 2) }),
       stackRule(5, rawFullStack(5, [101, 102])),
     ],
   },
@@ -361,7 +361,7 @@ export const DESCRIBE_CASES = {
     name: "unlink the stack of a pull request",
     tool: stackUnlink,
     args: { pr: "102" },
-    rules: [pullRule(102, null, inStack(5, 2, 3)), stackRule(5, rawFullStack(5, [101, 102, 103]))],
+    rules: [pullRule(102, null, inStack(5, 2)), stackRule(5, rawFullStack(5, [101, 102, 103]))],
   },
   unlinkWithMerged: {
     name: "unlink a stack whose bottom layer is merged",

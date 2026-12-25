@@ -568,18 +568,18 @@ describe("github_stack_link", () => {
   test.each([
     ["a pull request listed twice", { prs: [3, 3] }, DESCRIBE_CASES.linkNew.rules],
     ["a new stack of one", { prs: [3] }, DESCRIBE_CASES.linkNew.rules],
-    ["a pull request that is closed", { prs: [3, 4] }, [...chainRules([3, 4], { 4: { state: "closed" } })]],
+    ["a pull request that is closed", { prs: [3, 4] }, [...chainRules([3, 4], { 4: { state: "CLOSED" } })]],
     ["a chain whose bases do not match", { prs: [3, 4] }, [pullRule(3, null), pullRule(4, 9)]],
     [
       "a head branch in a fork",
       { prs: [3, 4] },
-      chainRules([3, 4], { 4: { head: { ref: "feature-4", sha: "sha-4", repo: { full_name: "fork/hello" } } } }),
+      chainRules([3, 4], { 4: { headRepository: { nameWithOwner: "fork/hello" } } }),
     ],
-    ["pull requests of two stacks", { prs: [3, 4] }, chainRules([3, 4], { 3: inStack(5, 1, 1), 4: inStack(6, 1, 1) })],
+    ["pull requests of two stacks", { prs: [3, 4] }, chainRules([3, 4], { 3: inStack(5, 1), 4: inStack(6, 1) })],
     [
       "a list that is not the top of the stack",
       { prs: [101, 103] },
-      [...chainRules([101], { 101: inStack(5, 1, 2) }), pullRule(103, 101), stackRule(5, rawFullStack(5, [101, 102]))],
+      [...chainRules([101], { 101: inStack(5, 1) }), pullRule(103, 101), stackRule(5, rawFullStack(5, [101, 102]))],
     ],
   ])("%s: no description", async (_name, args, rules) => {
     expect(await describeCase({ ...DESCRIBE_CASES.linkNew, args, rules })).toBeUndefined()
