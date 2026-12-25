@@ -1,6 +1,6 @@
 ---
 name: github-planning
-description: "Use when turning a requirement into a plan on GitHub, or changing a plan that is already there: decide whether the work is one issue or a parent issue with sub-issues, size each sub-issue as a goal that delivers on its own, include the steps that happen outside the repository (an approval, a contract, a vendor's answer, a manual setup), order them with blocked-by, date them with a milestone or a board's Start and Target, write each body in its form, keep the parts not yet decided as board drafts, and file it all. Also when a plan changes before or during the work (a new direction, a decision made in a later issue, a unit added, dropped, split or merged): what to rewrite in a body, when a change takes a comment, what is a relation. Load it with github-issues, and with github-projects for a board: they say how each tool is called. Not for a single bug report, question or idea, starting or tracking the work (Status updates, closing finished issues), or branches and pull requests."
+description: "Use when turning a requirement into a plan on GitHub, or changing a plan that is already there: decide whether the work is one issue or a parent issue with sub-issues, size each sub-issue as one thing that can be used once it lands, make each step outside the repository (an approval, a contract, a vendor's answer, a manual setup) an issue of one action, order them with blocked-by, date them with a milestone or a board's Start and Target, write each body in its form, keep the parts not yet decided as board drafts, and file it all. Also when a plan changes before or during the work (a new direction, a decision made in a later issue, a unit added, dropped, split or merged): what to rewrite in a body, when a change takes a comment, what is a relation. Load it with github-issues, and with github-projects for a board: they say how each tool is called. Not for a single bug report, question or idea, starting or tracking the work (Status updates, closing finished issues), or branches and pull requests."
 metadata:
   toolset: issues
 ---
@@ -32,6 +32,7 @@ text goes stale, a relation does not. The one exception is the parent's
 | The plan must say                   | It lives in                                                                    | Not in                                  |
 | ----------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------- |
 | a unit of work                      | an issue                                                                       | a checklist line in another issue       |
+| a step outside the repository       | an issue of its own                                                            | a line of another issue's checklist     |
 | a requirement made of several units | a parent issue with sub-issues                                                 | a label, a `Parent: #n` line            |
 | the order between units             | blocked by, on the later issue                                                 | a numbered list, a phase in a title     |
 | which release                       | a milestone                                                                    | a date in a title                       |
@@ -42,39 +43,68 @@ text goes stale, a relation does not. The one exception is the parent's
 
 ## Choosing the shape
 
-Start from the smallest shape that fits:
+First find all of the work: a plan drawn from the request's own words covers
+only what its author thought of. Walk the requirement once as each person who
+meets the result: whoever uses it (how they arrive the first time, each
+device they use, what they see when something fails), whoever runs it
+(deploying it, watching it, undoing it) and whoever has to be told. What one
+of them needs and no issue gives is a unit, a step outside the repository, or
+a line under `Left out` when you show the plan: never a gap nobody chose.
 
-1. **One unit of work is one issue with no parent.** Most work is this.
-2. **Several units are a parent issue with one sub-issue each.**
+Then start from the smallest shape that fits:
+
+1. **One unit of work, or one step, is one issue with no parent.** Most work
+   is this.
+2. **Several units or steps are a parent issue with one sub-issue each.**
 3. **Work that is not decided, or has no repository yet, is a draft** on the
    board (see "The board").
 
-A unit is the smallest goal that delivers something on its own. One pull
-request implements it, or a few that land together. Delivered means complete
-and checkable, not necessarily switched on: a feature that waits for a
-signature before it is turned on is done when it works. Test each candidate:
+A unit is one thing that someone can use, or that another unit can build on,
+once it lands: a command, a page, an endpoint, a pipeline. One pull request
+implements it, or a few that land together. Delivered means complete and
+checkable, not necessarily switched on: a feature that waits for a signature
+before it is turned on is done when it works. Test each candidate:
 
-- **It is too small** when its title names a file, a layer or a step instead
-  of an outcome ("Add the schema"), or when merging it alone would leave
-  something half-built on the default branch. Such a piece is a pull request
-  inside a unit: it becomes a line of that unit's implementation outline.
-- **It is too big** when its acceptance cannot be checked as one list in one
-  sitting, when its parts need an order or dates of their own, or when one
-  part should reach users before the rest. It is a parent, or two units.
+- **It is too small** when its title names a file, a layer or a stage of the
+  build instead of something usable ("Add the schema"), or when merging it
+  alone would leave something half-built on the default branch. Such a piece
+  is a pull request inside a unit: it becomes a line of that unit's
+  implementation outline.
+- **It is too big** when any of these holds. It is a parent, or several
+  units.
+  - A part of it can be used once it lands, before the rest: each command of
+    a tool, each page of a site.
+  - A part of it waits for something the rest does not (a service not yet
+    deployed, an asset, an answer), or another issue waits for one part only.
+  - Its parts need an order or dates of their own, or would reach the default
+    branch weeks apart.
+  - Its acceptance cannot be checked as one list in one sitting.
 
-Never file an issue per pull request. The pull request holds the diff, the
-checks and the review beside its slice of the work, so an issue next to it
-says the same thing twice.
+A title that names an area ("The export page") or needs "and", and an outline
+of more than three pull requests, are signs to look for such a part, never
+reasons to cut by themselves. A flag with its test and its documentation is
+one unit, and so is a form with the action behind it: neither half does
+anything alone.
 
-A plan has two tiers by default: the parent, and units under it. Every leaf
-is a unit. Add a tier between them only when a sub-issue itself splits into
-several goals that each deliver alone. A parent tracks: it has no branch and
-no outline. A requirement that must land in one piece is one unit, not a
+These two tests size units, which pull requests divide further. A step
+outside the repository is sized by a test of its own (next section).
+
+Never file an issue for a slice of a unit. Its pull request holds the diff,
+the checks and the review, so an issue beside it says the same thing twice.
+
+A plan has two tiers by default: the parent, and the units and steps under
+it. Add a tier between them only when a sub-issue itself splits into several
+units that each deliver alone, or when one outcome outside the repository
+takes three or more steps (next section). A parent tracks: it has no branch
+and no outline. A requirement that must land in one piece is one unit, not a
 parent.
 
-Blocked by means the later unit cannot start. When a unit can go ahead and
-only its last part waits (the switch-on waits for a signature), do not block
-the unit: make that part a step of its own.
+Blocked by holds between whole issues: until its blockers close nothing of
+the later issue can start, and once the last of them closes all of it can.
+Name every issue it needs, and none that merely comes before it: a later day
+is a date, not a blocker. When only a part waits, or only a part is waited
+for, cut the issue there: the switch-on that waits for a signature is a step
+of its own, and the unit goes ahead.
 
 GitHub allows 100 sub-issues per parent, eight levels deep, and a parent and
 its sub-issues must belong to the same owner. A milestone belongs to one
@@ -85,8 +115,41 @@ title there.
 
 While splitting a requirement, ask what has to happen outside the repository
 before it is done: an approval, a signed contract, an answer from a vendor, a
-key someone issues, a setting changed by hand, an announcement. A plan that
-lists only code looks finished while the release still waits on one of these.
+key someone issues, a setting changed by hand, a deployment someone runs, a
+check on real devices, an announcement. A plan that lists only code looks
+finished while the release still waits on one of these.
+
+A unit divides further into pull requests, and each shows who works on it,
+how far it is and what proves it. A step has nothing below it: a part of a
+step gets a person, a day, a blocker and a proof of its own only as an issue.
+So a step is one action, or one request and its answer, and its title names
+that action ("Ask the vendor to raise the storage limit"), not the outcome
+several actions lead to ("Have storage ready for large exports").
+
+- **A request stays whole**: the asking, the questions that come back and the
+  answer are one step, however many days they take, as long as one party is
+  asked for one thing.
+- **Anything else that can be acted on by itself is a step of its own**: a
+  part another person does, a part due on a day of its own, a part that waits
+  on another party or another blocker, a part another issue waits for alone.
+  An approval and its revocation weeks later are two steps, whoever gives
+  both.
+- **What one person does in one sitting is one step**, and its parts are the
+  lines of its `## Steps`. A title that needs "and" is a sign to look for a
+  second step, never a reason to cut by itself.
+- **Questions share a step** only when one party answers them and the same
+  issues wait for every answer. A question that something else waits for is
+  a step of its own, so that its answer unblocks without the others.
+- **Three or more steps toward one outcome get a parent of their own** under
+  the requirement, which holds what they share and has no steps itself. Two
+  stay side by side. What waits for the outcome is blocked by each step it
+  needs, not by that parent, which closes only after its last step.
+- **What a person does once a unit is merged is a step blocked by that
+  unit**: a deployment run by hand, a check on real devices, a sign-off. As a
+  line of the unit's outline it would hold the unit open after its code is
+  done.
+
+Every step then enters the plan the same way:
 
 - **A step the requirement depends on is a sub-issue beside the code units**,
   with the kind the repository uses for a task. Only an issue can block
@@ -102,8 +165,9 @@ lists only code looks finished while the release still waits on one of these.
   people the user named, since an assignment notifies them; with nobody
   named, file it unassigned and say so in the report.
 - **Plan the slow ones first.** A step with a lead time is filed before the
-  others and, where there is a board, goes on it with a Target. Filing starts
-  nothing: say in the report which steps someone has to start now.
+  others, once its parent and its blockers exist, and where there is a board
+  goes on it with a Target. Filing starts nothing: say in the report which
+  steps someone has to start now.
 - **Keep secrets and private terms out.** Never write a secret's value, where
   it is kept, a contract's terms or price, or what someone said in private
   into an issue or a board: a repository or a board can be made public later.
@@ -116,8 +180,8 @@ shows many requirements side by side, so never make a board per requirement.
 A board holds no specification and no acceptance; the parent issue does.
 
 - **On the board**: parent issues and issues with no parent; a sub-issue when
-  its own date or Status matters, as a step with a lead time does; drafts.
-  Never pull-request-sized slices.
+  its own date or Status matters, as a step with a day of its own or a lead
+  time does; drafts. Never pull-request-sized slices.
 - **Which board**: `github_project_read` with `method: "view"` finds it and
   reports the `route`. A board found through the organization or the viewer
   for a repository the user does not own may be shared or personal: ask
@@ -171,15 +235,19 @@ mention in a draft notifies nobody.
 ### A parent issue
 
 - `## Overview`: the outcome and why, in one to three lines.
-- `## Details`: constraints, principles and the business decisions still
-  open, each with where it will be settled. Long research goes in comments on
-  the parent; this section keeps what the units must respect.
+- `## Details`: constraints, principles, what the plan leaves out on purpose
+  and the business decisions still open, each with where it will be settled.
+  Long research goes in comments on the parent; this section keeps what the
+  units must respect.
 - `## Plan`: every sub-issue still in the plan as `- #n`, with one line on
   what it delivers, which the sub-issue panel does not say. A finished one
   stays in the list; a dropped one leaves it. No checkboxes: the panel shows
   progress. The list gives no order; blocked-by does.
 - `## Acceptance`: the checks run after every sub-issue is done, as `- [ ]`.
   Never "all sub-issues closed", which says nothing the panel does not.
+
+A parent under another parent takes the same form. It is one line of the
+upper `## Plan`, and its own sub-issues are named in its own.
 
 ### A unit that code delivers
 
@@ -191,8 +259,9 @@ A sub-issue, or an issue with no parent.
   with its source. Copy in what the unit relies on from the parent's
   research, so the unit reads on its own after the parent closes.
 - `## Implementation outline`: the pull requests expected, as prose bullets,
-  each saying what it delivers. This list, not a set of issues, is how a unit
-  splits, so changing the split is a text edit.
+  each saying what it delivers. Every line is a pull request: what a person
+  does once it is merged is a step of its own. This list, not a set of
+  issues, is how a unit splits, so changing the split is a text edit.
 - `## Open decisions`: what must be settled before the unit starts. They are
   left open at planning on purpose: a later unit's boundaries depend on how
   the earlier ones turn out. Leave the section out when nothing is open.
@@ -216,6 +285,14 @@ Exports of large accounts fit in the vendor's storage.
 
 - [ ] The storage console shows the new limit on the production account
 ```
+
+`## Steps` is the checklist of that one action or request, in the order its
+assignee works through it. A line that could be acted on by itself is a step
+of its own (see "Steps outside the repository"), not a line here. `Waiting
+on` names one party. A step that asks for a decision gives the question as it
+is asked and what is known so far and, when other work goes ahead meanwhile,
+`**Until answered**:` with what the plan assumes and what that assumption
+decides.
 
 It has no outline and no open decisions: something not yet known about the
 step is its first line ("Find out what the vendor's review asks for"), and a
@@ -265,18 +342,27 @@ Filing notifies people and cannot be taken back: these tools close an issue,
 they never delete one. So show the plan first and wait for a yes.
 
 ```text
-Parent  Let people export every note in one file       v2.0 · Roadmap, Target 2026-12-15
-├ unit  Export every note from the settings page
-├ step  Get the storage limit raised by the vendor     @mika · Target 2026-11-28
-├ unit  Attach files to the export                     blocked by the vendor step
-└ unit  Document the export in the help pages          blocked by the first unit
-Draft   Offer scheduled exports                        not decided
+Parent    Let people export every note in one file     v2.0 · Roadmap, Target 2026-12-15
+├ unit    Export every note from the settings page
+├ step    Ask the vendor to raise the storage limit    @mika · Target 2026-11-28
+├ unit    Attach files to the export                   blocked by the vendor step
+├ unit    Document the export in the help pages        blocked by the first unit
+└ parent  Release the export to customers
+  ├ step  Turn the export on for the support team      Target 2026-12-08 · blocked by both export units
+  ├ step  Turn the export on for every account         Target 2026-12-14 · blocked by the step above
+  └ step  Announce the export to customers             Target 2026-12-15 · blocked by the step above
+Draft     Offer scheduled exports                      not decided
+Left out  Exports of suspended accounts, a progress bar for large accounts
 ```
 
 The tree is what the user agrees to. Show a body with it when the body holds
 a choice the user should see, or when asked. Say which choices you made
 without asking (a kind, a milestone, a split), so they can be changed before
-anything is written.
+anything is written. `Left out` names what the walk found and the plan does
+not cover, so that leaving it out is the user's choice; leave the line out
+when the walk found nothing. What the user pulls in becomes a unit or a step
+before filing, and what stays out is said in the parent's `## Details`, or in
+the body of an issue that has no parent.
 
 ### 3. File in order
 
@@ -286,8 +372,8 @@ anything is written.
 2. **The sub-issues, blockers first**, so every `blocked_by` names an issue
    that exists: `github_issue_create` with `parent`, `blocked_by`,
    `milestone`, `assignees`, and `project` with `fields` for those that go on
-   the board.
-3. **The parent again**: `github_issue_edit` with the body whose `## Plan`
+   the board. A parent among them is filed before its own sub-issues.
+3. **Each parent again**: `github_issue_edit` with the body whose `## Plan`
    names each sub-issue as `#n`.
 4. **Drafts**: `github_project_item_create`.
 
@@ -302,8 +388,8 @@ before filing the rest there.
 
 ### 4. Check what was written
 
-- `view` the parent: it has as many sub-issues as the plan.
-- `view` each unit that waits on another: its blocked-by lists the blockers.
+- `view` each parent: it has as many sub-issues as the plan.
+- `view` each issue that waits on another: its blocked-by lists the blockers.
   `dependencies_error` set means they could not be read, not that there are
   none.
 - On a board, `item_list` with `content_repo` shows each item with its Status
@@ -340,153 +426,26 @@ settles something that reshapes an earlier one. Keep three things apart.
 A requirement, a decision or an acceptance check lives in a body, never in a
 comment alone: a comment explains one, or holds the research behind it.
 
-### The order of a change
-
-1. **Find what it touches.** `view` the parent and each open sub-issue, and
-   look for lines the change makes untrue: in the units, and in the parent's
-   `## Details` and `## Acceptance`.
-2. **Say what you will change**: which bodies, which relations, what is filed
-   and what closes. When all of it follows from a decision the user stated,
-   go on. When you had to choose something they did not say (a unit dropped
-   or added, a new split, a date), wait for a yes.
-3. **File what is added**, so it has a number.
-4. **Rewrite each open unit it touches**, and comment on those in use (the
-   next three sections).
-5. **Bring the parent in line**, in one rewrite: its `## Details` and
-   `## Acceptance` where they changed, and its `## Plan` lines. Comment on it
-   when units were added, dropped, split or merged.
-6. **Change the relations and dates** (see "What each change takes").
-7. **Close what is dropped.**
-8. **Read back** the issues you changed. On a board, move a unit whose last
-   blocker went away from Waiting to Todo: the board does not do it. When a
-   read-back differs from what you wrote, report it; do not write again
-   without finding out why.
-
-The bodies come before the relations, so nobody is unblocked into an outdated
-specification.
-
-### Rewriting a body
-
-1. `view` the issue just before the edit and keep the lines you are about to
-   replace. `body` replaces the whole text, so a fresh read also keeps what
-   someone else added since.
-2. `github_issue_edit` with the new `body`, rewritten in place: no "Update"
-   section at the end, no struck-out text, no date. Change only the lines the
-   change touches; every other line stays as it was.
-3. `github_issue_comment` when the change takes one (next section).
-
-### When a change takes a comment
-
-Every change rewrites the body. A comment is for a reader who already works
-from the old words: it reaches them and keeps the reason. Where nobody does
-yet, it is noise that hides the comments that matter.
-
-An issue is **in use** when its `view` shows any of these:
-
-- In Progress on a board, a linked branch or a pull request;
-- an assignee;
-- an implementation outline that has become a checklist, or a ticked step;
-- a comment from someone other than its author.
-
-| The change to a body                                                  | Takes                                                                          |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| requirements, acceptance or scope, on an issue not in use             | the body only; a reason they now rest on goes in `## Research` or `## Details` |
-| the same, on an issue in use                                          | the body, then a comment                                                       |
-| open decisions settled so that the work can start                     | the body, then one comment that lists each decision and its reason             |
-| a parent's `## Details` or `## Acceptance`                            | the body only; the units it changes follow the rows above                      |
-| a parent's `## Plan`, when units were added, dropped, split or merged | the body, then one comment that names them                                     |
-| a typo, a clearer wording, a box ticked, a pull request number added  | the body only                                                                  |
-
-### Writing the comment
-
-A comment has no template. Write it as you would tell a teammate.
-
-- **The first sentence says what changed.** A notification and the thread's
-  overview show only the start.
-- **Quote the lines that were replaced** with `>`, after that sentence. The
-  old words are gone from the body, and the quote lets a reader see what
-  became what without opening the edit history. Quote only the lines that
-  changed. For a section rewritten as a whole, name the section instead, or
-  fold the old text in `<details>`. Quote nothing when lines were only added.
-- **Then the reason**, and `#n` when another issue caused the change.
-- **One comment per issue for one sitting.** Everything one piece of work
-  changed on an issue goes in one comment, a blocker that went away included.
-  Several changes are a list under the first sentence, each item one change
-  with its reason. Never a comment per decision.
-
-```markdown
-Attachments over 25 MB are now linked from the export instead of embedded.
-
-> - Attachments are embedded in the export file
-
-#13 settled that the vendor's limit stays at 5 TB, and a large account's
-export does not fit under it with its attachments inside. The requirement is
-rewritten to say so, and the acceptance check on the file's size is new.
-```
-
-```markdown
-The open decisions are settled, and the requirements now say so.
-
-- The export runs as a background job: a large account outlasts one request.
-- The file is a ZIP of Markdown files, one per note: both customers asked.
-```
-
-### A decision that reaches other issues
-
-- **The reason is told on every issue in use that it changes.** Each gets its
-  own comment, which says what changed there and why, and names the issue
-  that prompted the decision as `#n`. A reader of one issue should not have
-  to find another to learn why it changed.
-- **A decision taken in conversation is written out** in the repository's
-  terms, in the body and those comments: nobody can follow a link to one.
-- **An issue already closed is not rewritten**: it records what was done.
-  When the decision adds work that no open issue covers, that work is a new
-  issue under the parent, which refers to the closed one. When you cannot
-  tell whether an open issue covers it, ask.
-- **Do not rewrite a body the user's side did not write**, such as a
-  reporter's issue: propose the change in a comment, and plan in an issue of
-  your own that refers to it.
-
-### What each change takes
-
-| The change                        | Do                                                                                                                 |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| requirements, acceptance or scope | rewrite the body; comment when the issue is in use                                                                 |
-| the order                         | `github_issue_relate` with `add_blocked_by` or `remove_blocked_by`; comment when it changes what someone can start |
-| a release or a date               | set the milestone or the date; comment only when someone relies on the old one                                     |
-| a unit is added                   | file it under the parent with its blocked-by, and add its line to the parent's `## Plan`                           |
-| a unit is dropped                 | `github_issue_close` with `not_planned` and the reason as its `comment`; remove its `## Plan` line                 |
-| a decision is still missing       | add it to the unit's `## Open decisions`; comment only when someone has to answer it                               |
-| a draft changes                   | `github_project_item_edit` with the rewritten `body` and a dated line under `Notes`                                |
-
-A dropped unit stays a sub-issue of its parent, where the panel shows it
-closed as not planned. Look at what it blocked: each of those either no
-longer needs it (remove the relation) or needs a replacement. A close that
-finds the issue already closed posts no comment; post the reason with
-`github_issue_comment`.
-
-### Splitting, merging and re-tiering
-
-Nothing is deleted and no parent is left pointing at nothing.
-
-1. File the successors first, each with what it inherits copied in
-   (requirements, research, decisions), so it reads on its own.
-2. Comment on each issue being replaced: which issues follow it, and where
-   each part of its content went.
-3. Take it out of its parent (`github_issue_relate` with `remove_parent`), so
-   the panel does not show the same work twice, and close it: `not_planned`
-   when it was replaced before its work was done, `completed` when its job
-   was done and only carried over.
-4. Move its surviving sub-issues to the successors (`github_issue_relate`
-   with `parent`), and rewrite the parent's `## Plan`.
+Read [Changing a plan](references/changing-a-plan.md) before the first write
+to a plan that is already filed. It gives the order of a change, how a body
+is rewritten, when a change takes a comment and how that comment is written,
+what a decision that reaches other issues takes, what each kind of change
+takes, how an issue that holds too much is cut smaller under its own number,
+and how units are split, merged and moved between tiers.
 
 ## Before you finish
 
+- The requirement was walked as the people who meet the result, and the user
+  saw what the plan leaves out before the first write.
 - The shape came from the tests: one unit is one issue, several are a parent
-  with sub-issues, and no issue stands for a pull request.
+  with sub-issues, and no issue stands for a slice of a unit.
+- Every blocked-by holds between whole issues, and every issue names each
+  blocker it needs: when the last one closes, all of it can start.
 - Every step outside the repository that the acceptance depends on is in the
-  plan, blocks what cannot start without it, and names who does it or who is
-  waited on.
+  plan as one action or one request and its answer, blocks what cannot start
+  without it, and names who does it or the one party waited on.
+- No implementation outline holds a line that is not a pull request, and no
+  `## Steps` holds a line that could be acted on by itself.
 - Order, parentage, release and dates are relations and fields. No body
   repeats them, the parent's `## Plan` aside.
 - Every body you wrote has its form, in the repository's own words, with no

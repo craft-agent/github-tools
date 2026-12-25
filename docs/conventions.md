@@ -539,6 +539,15 @@ and every entry point checks them the same way.
   when another toolset's tools are missing, and it leans only on toolsets that
   are on by default, since the plugins that install the skill folder whole
   list it whatever the settings select.
+- **What a skill needs only in a named situation sits in `references/`**
+  beside its `SKILL.md`, which links to the file where that situation arises
+  and says when to read it. A harness loads `SKILL.md` whole on every use of
+  the skill and a reference only when the agent opens it, so the main file
+  keeps what every use needs.
+- **Every link and anchor in a skill resolves**, and a test checks it: a
+  reference an agent is sent to and cannot find costs it the step. A relative
+  link stays inside the skill's own folder, since a harness may install that
+  folder alone; another skill is named, never linked.
 
 ## The core contract
 
