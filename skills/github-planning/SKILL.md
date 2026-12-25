@@ -1,6 +1,6 @@
 ---
 name: github-planning
-description: "Use when turning a requirement into a plan on GitHub, or changing a plan that is already there: decide whether the work is one issue or a parent issue with sub-issues, size each sub-issue as one thing that can be used once it lands, make each step outside the repository (an approval, a contract, a vendor's answer, a manual setup) an issue of one action, order them with blocked-by, date them with a milestone or a board's Start and Target, write each body in its form, keep the parts not yet decided as board drafts, and file it all. Also when a plan changes before or during the work (a new direction, a decision made in a later issue, a unit added, dropped, split or merged): what to rewrite in a body, when a change takes a comment, what is a relation. Load it with github-issues, and with github-projects for a board: they say how each tool is called. Not for a single bug report, question or idea, starting or tracking the work (Status updates, closing finished issues), or branches and pull requests."
+description: "Use when turning a requirement into a plan on GitHub, or changing a plan that is already there: decide whether the work is one issue or a parent issue with sub-issues, size each sub-issue as one thing that can be used once it lands, make each step outside the repository (an approval, a contract, a vendor's answer, a manual setup) an issue of one action, order them with blocked-by, date them with a milestone or a board's Start and Target, write each body in its form, keep the parts not yet decided as board drafts, and file it all. Also when a plan changes before or during the work (a new direction, a decision made in a later issue, a unit added, dropped, split or merged): what to rewrite in a body, when a change takes a comment, what is a relation. Load it with github-issues, and with github-projects for a board: they say how each tool is called. Not for a single bug report, question or idea, starting or tracking the work (github-delivery), or branches and pull requests."
 metadata:
   toolset: issues
 ---
@@ -21,7 +21,7 @@ name (a server or plugin prefix before it).
 
 Planning stops where the work starts. Starting a unit, opening its pull
 requests, moving its Status as it advances and closing it when it is done are
-not part of this skill.
+the `github-delivery` skill's.
 
 ## What carries what
 
