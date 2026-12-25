@@ -58,7 +58,8 @@ or URL is refused, so a pull request is never mistaken for an issue.
   counts as failed.
 - **`list`** filters a repository's pull requests by `state` (`open`,
   `closed`, `merged`, `all`), `author`, `assignee`, `base`, `head`, `label` and
-  search words in `query` (`repo:`, `org:` and `user:` are refused).
+  search words in `query` (`repo:`, `org:` and `user:` are refused, and more
+  than five `AND`, `OR` and `NOT`, for which GitHub finds nothing).
   `truncated: true` means more matched than `limit`: narrow the filters.
 - **`diff`** returns the changed files with their patches; `paths` keeps files
   at or under the given paths, `patch: false` lists the files only. Past 60 000

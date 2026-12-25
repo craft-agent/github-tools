@@ -11,7 +11,7 @@ import {
 import { kindLabel } from "../github/kind"
 import { issueTypes } from "../github/repository"
 import { parseNumberRef, resolveRepo, type RepoName } from "../refs"
-import { given, quoted, searchWords, LOGIN_PATTERN } from "../search"
+import { given, quoted, searchWords, LOGIN_PATTERN, MAX_SEARCH_OPERATORS } from "../search"
 import { defineTool, type ToolContext } from "../tool"
 
 const METHODS = ["view", "list"] as const
@@ -58,7 +58,7 @@ const input = z.object({
     .string()
     .optional()
     .describe(
-      'list: more GitHub search words, such as "sort:updated-desc crash"; repo:, org: and user: are refused. field.<name>:<value> filters by an issue field, e.g. field.priority:high or field."target date":>=2026-12-01.',
+      `list: more GitHub search words, such as "sort:updated-desc crash"; repo:, org: and user: are refused, and more than ${MAX_SEARCH_OPERATORS} AND, OR and NOT. field.<name>:<value> filters by an issue field, e.g. field.priority:high or field."target date":>=2026-12-01.`,
     ),
   limit: z
     .number()

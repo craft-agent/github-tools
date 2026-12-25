@@ -130,6 +130,14 @@ test.each(["repo:other/thing", "-repo:other/thing", "(repo:a/b OR repo:c/d)", "o
   },
 )
 
+test("refuses a query with more operators than GitHub answers, before any call", async () => {
+  const installed = useFake([searchRule()])
+  const error = await failure(read({ method: "list", query: "a OR b OR c OR d OR e OR f OR g" }))
+  expect(error.code).toBe("invalid_argument")
+  expect(error.message).toContain("more than 5 AND, OR and NOT")
+  expect(apiCalls(installed)).toHaveLength(0)
+})
+
 test.each(["base", "head", "label"])("refuses unquotable %s", async (name) => {
   const installed = useFake([])
   for (const value of ['say "hi"', "back\\slash", "two\nlines", "carriage\rreturn"]) {
