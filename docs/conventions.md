@@ -657,7 +657,11 @@ changes a rule above, it says so. The discussion behind the rules is on
   `github_release_edit` it would make every notes edit ask like it.
 
 - **A read tool's `method` values are the CLI's read verbs** (`view`, `list`,
-  …), and `resolve` finds which board, repository or object a call means.
+  …), and `resolve` finds which board, repository or object a call means. A
+  read the CLI has no verb for is named for what it starts from: `commit` on
+  `github_pr_read` finds the pull requests of a commit. It is a method of its
+  own rather than a filter on `list` when `list` cannot combine it with its
+  other filters, since a search has no qualifier for it.
 
 ### Arguments
 
@@ -675,9 +679,11 @@ changes a rule above, it says so. The discussion behind the rules is on
   refusal names the choices there are.
 - **References.** An issue or pull request is `12`, `#12`, `owner/repo#12` or
   its URL; a board is its number, `owner/number`, its URL or its title; a
-  workflow run is its id or its URL. A bare number means the working tree's
-  repository (its `origin` on GitHub); `repo` (`owner/name`) names another. A
-  call that needs a repository and finds neither fails, saying so.
+  workflow run is its id or its URL; a commit to look up is its SHA, short
+  (from 7 characters) or full, never a branch name, which moves. A bare number
+  means the working tree's repository (its `origin` on GitHub); `repo`
+  (`owner/name`) names another. A call that needs a repository and finds
+  neither fails, saying so.
 - **A board not named is looked up, never guessed.** By title (the `project`
   argument when it is no reference, default `Roadmap`), in order: the owner
   given, else the boards linked to the repository, the organization that owns
