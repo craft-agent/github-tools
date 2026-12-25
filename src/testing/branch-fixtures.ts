@@ -1,6 +1,7 @@
 import type { BranchPullRequest, ResolvedReference } from "../core/github/branch-work"
-import type { GhRule } from "./fake-gh"
+import type { FakeGh, GhRule } from "./fake-gh"
 import { gqlReply } from "./gql"
+import { apiCalls, variable } from "./issue-fixtures"
 
 /** Replies of the branch reads and reference lookups for `octo/hello`, what the code makes of them, and the fake `gh` rules that serve them. */
 
@@ -121,6 +122,13 @@ export const referencesRule = (data: Extra, times?: number): GhRule => ({
   times,
   stdout: gqlReply(data),
 })
+
+/** The variable `name` of the first call whose arguments match `token`. */
+export const sentTo = (installed: FakeGh, token: string, name: string) =>
+  variable(
+    apiCalls(installed).find((args) => new RegExp(token).test(args.join(" ")))!,
+    name,
+  )
 
 /** A reply with GraphQL errors, the way `gh` reports it: exit 1, with whatever `data` came with them. */
 export const graphqlErrorRule = (
