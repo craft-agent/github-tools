@@ -1,8 +1,8 @@
-import type { BranchPullRequest } from "../core/github/branch-work"
+import type { BranchPullRequest, ResolvedReference } from "../core/github/branch-work"
 import type { GhRule } from "./fake-gh"
 import { gqlReply } from "./gql"
 
-/** Replies of the branch reads for `octo/hello`, what the code makes of them, and the fake `gh` rules that serve them. */
+/** Replies of the branch reads and reference lookups for `octo/hello`, what the code makes of them, and the fake `gh` rules that serve them. */
 
 type Extra = Record<string, unknown>
 
@@ -10,6 +10,7 @@ type Extra = Record<string, unknown>
 export const OVERVIEW = "defaultBranchRef\\{name\\} ref\\("
 export const OPEN_FROM = "associatedPullRequests\\("
 export const COMMITS = "compare\\(headRef"
+export const REFERENCES = "query=query\\{r0:repository"
 
 export const BRANCH = "feat/topic"
 export const BRANCH_SHA = "0123456789abcdef0123456789abcdef01234567"
@@ -92,6 +93,33 @@ export const commitsRule = (
       },
     },
   }),
+})
+
+export const rawReference = (typename: "Issue" | "PullRequest", number: number, extra: Extra = {}) => ({
+  __typename: typename,
+  title: `Number ${number}`,
+  state: "OPEN",
+  url: `https://github.com/octo/hello/${typename === "Issue" ? "issues" : "pull"}/${number}`,
+  ...extra,
+})
+
+export const reference = (
+  kind: ResolvedReference["kind"],
+  number: number,
+  extra: Partial<ResolvedReference> = {},
+): ResolvedReference => ({
+  kind,
+  title: `Number ${number}`,
+  state: "open",
+  url: `https://github.com/octo/hello/${kind === "issue" ? "issues" : "pull"}/${number}`,
+  ...extra,
+})
+
+/** One lookup of references; `data` maps the aliases `r<i>` to their `n<number>` fields. */
+export const referencesRule = (data: Extra, times?: number): GhRule => ({
+  match: REFERENCES,
+  times,
+  stdout: gqlReply(data),
 })
 
 /** A reply with GraphQL errors, the way `gh` reports it: exit 1, with whatever `data` came with them. */

@@ -1,15 +1,20 @@
 import { z } from "zod"
 import { ToolError, isToolError } from "../errors"
-import { GraphQLToolError, graphql, paginate, type Page, type Vars } from "../gh"
+import { GraphQLToolError, graphql, lit, paginate, type GraphQLErrorEntry, type Page, type Vars } from "../gh"
 import { shortSha, type RefContext, type RepoName } from "../refs"
+import type { IssueRef } from "./issue-refs"
+import { stateWord } from "./issues"
 import { pullRequestDetailSchema } from "./pull-requests"
 import { repositoryNotFound } from "./repository"
 
-/** What a pushed branch holds and the open pull requests around it. */
+/** What a pushed branch holds, the open pull requests around it, and what issue and pull request references name. */
 
 const MAX_OPEN_PULL_REQUESTS_PAGE = 100
 const MAX_COMMITS_PAGE = 100
+const MAX_REFERENCES_PER_QUERY = 100
 export const MAX_BRANCH_COMMITS = 250
+/** The GraphQL error types that only say the viewer is not shown something of a repository other than the call's. */
+const HIDDEN_REFERENCE_TYPES: readonly string[] = ["NOT_FOUND", "FORBIDDEN"]
 
 export const branchPullRequestSchema = z.object({
   number: z.number().int(),
@@ -25,6 +30,7 @@ export type BranchPullRequest = z.output<typeof branchPullRequestSchema>
 export type BranchOverview = { head_sha: string; default_branch: string | null }
 
 export type BranchCommits = { total: number; messages: string[]; truncated: boolean }
+export type ResolvedReference = { kind: "issue" | "pull_request"; title: string; state: string; url: string }
 
 type RawBranchPull = {
   number: number
@@ -50,6 +56,8 @@ type RawComparison = {
     ref?: { compare?: { commits: RawCommits & { nodes: { message: string }[] } } | null } | null
   } | null
 } | null
+type RawReference = { __typename: string; title: string; state: string; url: string }
+type RawReferences = Record<string, Record<string, RawReference | null> | null>
 
 const OVERVIEW_QUERY = `query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){defaultBranchRef{name} ref(qualifiedName:$ref){target{oid}}}}`
 const OPEN_FROM_QUERY = `query($owner:String!,$name:String!,$ref:String!,$first:Int!,$after:String){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){associatedPullRequests(states:OPEN,first:$first,after:$after){pageInfo{hasNextPage endCursor} nodes{number title url isDraft baseRefName headRefName isCrossRepository stack{number size} stackEntry{position}}}}}}`
@@ -174,4 +182,96 @@ export async function readBranchCommits(
   }
   if (missing) throw missing
   return { total, messages: page.items.map((commit) => commit.message), truncated: page.truncated }
+}
+
+const referenceKey = ({ repo, number }: IssueRef): string => `${repo.full.toLowerCase()}#${number}`
+
+const repositoryAlias = (index: number): string => `r${index}`
+
+const numberAlias = (number: number): string => `n${number}`
+
+/**
+ * Whether a lookup error only says the viewer is not shown what it names.
+ * `repositories` holds the references of each repository alias. Of the call's
+ * own repository only a number may be missing: anything else there means the
+ * lookup could not look.
+ */
+function isHiddenReference(
+  { type, path }: GraphQLErrorEntry,
+  own: RepoName,
+  repositories: readonly (readonly IssueRef[])[],
+): boolean {
+  if (type === undefined || !Array.isArray(path)) return false
+  const [first, second] = path as unknown[]
+  const group = repositories.find((_, index) => first === repositoryAlias(index))
+  if (!group) return false
+  if (group[0]!.repo.full.toLowerCase() !== own.full.toLowerCase()) return HIDDEN_REFERENCE_TYPES.includes(type)
+  return type === "NOT_FOUND" && group.some(({ number }) => second === numberAlias(number))
+}
+
+/** One query over at most `MAX_REFERENCES_PER_QUERY` distinct references: what each names, by `referenceKey`. */
+async function readReferences(
+  own: RepoName,
+  refs: readonly IssueRef[],
+  ctx: RefContext,
+): Promise<Map<string, ResolvedReference | null>> {
+  const byRepository = new Map<string, IssueRef[]>()
+  for (const ref of refs) {
+    const key = ref.repo.full.toLowerCase()
+    byRepository.set(key, [...(byRepository.get(key) ?? []), ref])
+  }
+  const repositories = [...byRepository.values()]
+  const fields = repositories.map((group, index) => {
+    const { owner, name } = group[0]!.repo
+    const items = group.map(
+      ({ number }) =>
+        `${numberAlias(number)}:issueOrPullRequest(number:${number}){__typename ... on Issue{title state url} ... on PullRequest{title state url}}`,
+    )
+    return `${repositoryAlias(index)}:repository(owner:${lit(owner)},name:${lit(name)}){${items.join(" ")}}`
+  })
+  let data: RawReferences
+  try {
+    data = await graphql<RawReferences>(`query{${fields.join(" ")}}`, {}, ctx)
+  } catch (error) {
+    const hidden =
+      error instanceof GraphQLToolError &&
+      error.graphqlErrors.every((entry) => isHiddenReference(entry, own, repositories))
+    if (!hidden || !error.data) throw error
+    data = error.data as RawReferences
+  }
+  return new Map(
+    repositories.flatMap((group, index) =>
+      group.map((ref) => {
+        const found = data[repositoryAlias(index)]?.[numberAlias(ref.number)]
+        const resolved: ResolvedReference | null = found
+          ? {
+              kind: found.__typename === "PullRequest" ? "pull_request" : "issue",
+              title: found.title,
+              state: stateWord(found.state),
+              url: found.url,
+            }
+          : null
+        return [referenceKey(ref), resolved] as const
+      }),
+    ),
+  )
+}
+
+/**
+ * What each reference names, in the order given; null for one GitHub does not
+ * show the viewer. `own` is the repository the call is about: a number missing
+ * from it reads null, and any other refusal there is thrown.
+ */
+export async function resolveReferences(
+  own: RepoName,
+  refs: readonly IssueRef[],
+  ctx: RefContext,
+): Promise<(ResolvedReference | null)[]> {
+  const distinct = [...new Map(refs.map((ref) => [referenceKey(ref), ref])).values()]
+  const resolved = new Map<string, ResolvedReference | null>()
+  for (let start = 0; start < distinct.length; start += MAX_REFERENCES_PER_QUERY) {
+    const chunk = distinct.slice(start, start + MAX_REFERENCES_PER_QUERY)
+    for (const [key, value] of await readReferences(own, chunk, ctx)) resolved.set(key, value)
+  }
+  return refs.map((ref) => resolved.get(referenceKey(ref)) ?? null)
 }
