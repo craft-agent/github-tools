@@ -14,7 +14,7 @@ const VERSION_CHECK_TIMEOUT_MS = 15_000
 const MAX_MESSAGE_LENGTH = 2000
 
 /** Variables `gh` needs from the caller's environment: its search path, its authentication and its network setup. */
-const PASSED_ENV = [
+export const PASSED_ENV = [
   "PATH",
   "HOME",
   "USER",

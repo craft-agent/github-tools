@@ -11,7 +11,8 @@ export type RefContext = Pick<ToolContext, "cwd" | "signal" | "ownDir">
 const DEFAULT_HOST = "github.com"
 /** GitHub's SSH-over-443 endpoint, which serves the repositories of `github.com`. */
 const SSH_ALIAS_HOST = "ssh.github.com"
-const GIT_CONFIG_ENV = ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM"] as const
+/** Git's own configuration variables, passed to `git` on top of `passthroughEnv`. */
+export const GIT_CONFIG_ENV = ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM"] as const
 /** Enterprise Managed User logins contain `_`. */
 export const OWNER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/
 /** A full commit SHA: 40 hexadecimal digits, either case. */

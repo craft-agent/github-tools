@@ -19,12 +19,12 @@ describe("Codex environment variables", () => {
   })
 
   test("appends variables without changing other fields and passes prettier", async () => {
-    const variables = [...forwardedVariables(), "XDG_STATE_HOME"]
+    const variables = [...forwardedVariables(), "PROBE_VARIABLE"]
     const result = await renderCodexEnv(realManifest, variables)
 
     const parsed = JSON.parse(result)
     const [server] = Object.values(parsed.mcpServers)
-    expect(server.env_vars.at(-1)).toBe("XDG_STATE_HOME")
+    expect(server.env_vars.at(-1)).toBe("PROBE_VARIABLE")
 
     const original = JSON.parse(realManifest)
     const [originalServer] = Object.values(original.mcpServers)
