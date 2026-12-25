@@ -877,9 +877,18 @@ jobs only`, `One job` or `All jobs`), `Job` and `Debug logging`
   `GH_PROMPT_DISABLED=1`, `GH_NO_UPDATE_NOTIFIER=1`, `NO_COLOR=1` and the
   other settings that keep `gh` from prompting, paging or coloring, and `gh`'s
   own authentication, network and search-path variables passed through.
-- **`toolVariables` in `src/project.ts` is empty.** The variables the runner
-  passes through to `gh` are the list in `src/core/gh.ts`, and none of them is
-  named for a harness that forwards only named variables.
+- **`toolVariables` in `src/project.ts` names every variable passed through to
+  `gh` or `git` that Codex does not give a server by itself.** What is passed
+  through is listed in `src/core/gh.ts` and, for git's own configuration, in
+  `src/core/refs.ts`. Named are the tokens, `GH_HOST` and `GH_CONFIG_DIR`, the
+  proxy and certificate variables, the `XDG_*` directories and the session bus
+  (where `gh` finds its configuration and the keyring), git's configuration
+  and ssh variables, and `LC_CTYPE`. Without them, a person who authenticates
+  with `GH_TOKEN`, works on GitHub Enterprise or sits behind a proxy would see
+  the tools fail in Codex alone. Codex's basic variables, those of Windows
+  included, are left out. `SSL_CERT_FILE` is named although Codex 0.160 passes
+  it, since an older one may not. A test holds the lists together, so a
+  variable added to one of them cannot be forgotten here.
 - **The time limit is 120 s by default** for a `gh` call, and a version check
   has its own, shorter one.
 - **It checks the `gh` version once per process** against the minimum the

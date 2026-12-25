@@ -67,21 +67,27 @@ reads them:
   flags and pass it the client's environment, so set the variables in the
   environment the harness runs in.
 - **Codex** passes a plugin's MCP server only a few basic variables (such as
-  `PATH` and `HOME`) and those the plugin's manifest names, which are the
-  variables above: set them in the environment Codex runs in. A variable the
-  tools read besides the settings belongs in `toolVariables` in
-  `src/project.ts`; `pnpm run manifests` adds it to the manifest after the
-  settings' variables. To pass flags, or to give the server a variable the
-  package does not name, add the server under `[mcp_servers]` in Codex's
-  `config.toml` instead of using the plugin: flags go in `args`, `env_vars`
-  names the variables to forward from Codex's environment, and `env` sets
-  fixed values.
+  `PATH` and `HOME`) and those the plugin's manifest names: the variables
+  above, and the ones `gh` and `git` read for their login, host,
+  configuration, proxy and certificates (`GH_TOKEN`, `GH_HOST`,
+  `GH_CONFIG_DIR`, `HTTPS_PROXY` and the like). Set them in the environment
+  Codex runs in. A `GH_TOKEN` or `GITHUB_TOKEN` set there wins over the login
+  `gh auth login` stored, as it does wherever `gh` runs.
+
+  A variable the tools read besides the settings belongs in `toolVariables`
+  in `src/project.ts`, which has the full list; `pnpm run manifests` adds it
+  to the manifest after the settings' variables. To pass flags, or to give the
+  server a variable the package does not name, add the server under
+  `[mcp_servers]` in Codex's `config.toml` instead of using the plugin: flags
+  go in `args`, `env_vars` names the variables to forward from Codex's
+  environment, and `env` sets fixed values. Nothing is forwarded from the
+  manifest then, so name `GH_TOKEN` and the others you use in `env_vars` too.
 
   ```toml
   [mcp_servers.github-tools]
   command = "npx"
   args = ["-y", "@craftsamo/github-tools@<version>", "--toolsets", "issues,pull_requests,projects"]
-  env_vars = ["GITHUB_TOOLS_READ_ONLY"]
+  env_vars = ["GITHUB_TOOLS_READ_ONLY", "GH_TOKEN"]
   ```
 
 ## Skills and toolsets
