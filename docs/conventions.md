@@ -859,6 +859,10 @@ jobs only`, `One job` or `All jobs`), `Job` and `Debug logging`
 - **`github-planning` is linked to `issues`**, the toolset it cannot work
   without (see "Skills"). It also uses the board tools, from `projects`, which
   is on by default too, and its body says what to skip when they are missing.
+- **`github-delivery` is linked to `issues`** for the same reason. It also
+  uses the board tools and the pull request tools, from `projects` and
+  `pull_requests`, both on by default, and its body says what to skip when
+  either is missing.
 
 ### The `gh` runner
 

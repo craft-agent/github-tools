@@ -162,6 +162,21 @@ in Claude Code and `github-tools:planning` in Hermes. It is linked to the
 `issues` toolset, which it cannot work without, and says what to skip when
 the board tools are off.
 
+## Delivery
+
+[`github-delivery`](../skills/github-delivery/SKILL.md) adds no tool either.
+It says how planned work is carried to done with the issue, board and pull
+request tools: how a unit is started (its open decisions settled, its outline
+turned into a checklist of pull requests), which pull request closes it, what
+is written once it has landed, how a step outside the repository is closed
+with its evidence on a person's word, when a parent issue closes, and how a
+later session finds where the work stands from GitHub alone. Branches,
+commits, pushes, a pull request's text and the merge stay with the host: the
+skill names no tool outside this package and merges nothing. It is shown as
+`github-tools:github-delivery` in Claude Code and `github-tools:delivery` in
+Hermes. It is linked to the `issues` toolset, which it cannot work without,
+and says what to skip when the board or the pull request tools are off.
+
 ## Grants (`grants`)
 
 Off by default. Delegates bounded writes for jobs where no person can answer;
