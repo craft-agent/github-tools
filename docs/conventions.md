@@ -548,6 +548,12 @@ and every entry point checks them the same way.
   reference an agent is sent to and cannot find costs it the step. A relative
   link stays inside the skill's own folder, since a harness may install that
   folder alone; another skill is named, never linked.
+- **A skill names only what the package ships and what every setup has**: the
+  package's own tools and skills, GitHub, git and the GitHub CLI. What a host
+  adds is said by what it does ("the host's git tools", "the repository's
+  conventions for a pull request's text"), never by its name. One text is read
+  on every harness the package reaches, and a tool, a skill or a session habit
+  that only one of them has sends the others to something that is not there.
 
 ## The core contract
 
@@ -853,6 +859,10 @@ jobs only`, `One job` or `All jobs`), `Job` and `Debug logging`
 - **`github-planning` is linked to `issues`**, the toolset it cannot work
   without (see "Skills"). It also uses the board tools, from `projects`, which
   is on by default too, and its body says what to skip when they are missing.
+- **`github-delivery` is linked to `issues`** for the same reason. It also
+  uses the board tools and the pull request tools, from `projects` and
+  `pull_requests`, both on by default, and its body says what to skip when
+  either is missing.
 
 ### The `gh` runner
 
