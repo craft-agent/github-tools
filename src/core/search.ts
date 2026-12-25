@@ -7,6 +7,10 @@ const UNQUOTABLE = /["\\\r\n]/
 /** A qualifier that would aim the search at another repository or owner, possibly negated or in parentheses. */
 const SCOPE_QUALIFIER = /(?:^|\W)-?(?:repo|org|user):/i
 
+/** The most `AND`, `OR` and `NOT` a GitHub search takes, those inside quotes included; one with more finds nothing, without an error. */
+export const MAX_SEARCH_OPERATORS = 5
+const SEARCH_OPERATOR = /\b(?:AND|OR|NOT)\b/g
+
 /** An argument's text with its surrounding space removed; blank counts as not given. */
 export function given(value: string | undefined): string | undefined {
   return value?.trim() || undefined
@@ -28,4 +32,14 @@ export function searchWords(query: string | undefined): string | undefined {
     )
   }
   return words
+}
+
+/** Refuses search words with more operators than GitHub takes, which would read as "nothing found". */
+export function refuseTooManyOperators(words: string): void {
+  if ((words.match(SEARCH_OPERATOR) ?? []).length > MAX_SEARCH_OPERATORS) {
+    throw new ToolError(
+      "invalid_argument",
+      `query has more than ${MAX_SEARCH_OPERATORS} AND, OR and NOT, for which GitHub finds nothing; use fewer words.`,
+    )
+  }
 }

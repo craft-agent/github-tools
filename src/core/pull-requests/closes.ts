@@ -4,7 +4,8 @@ import { appended } from "../write-support"
 
 /** Closing keywords in a pull request body: the lines that link issues GitHub closes when the pull request merges. */
 
-const CLOSING_KEYWORD = "(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)"
+/** The words GitHub reads as closing an issue, as the source of a regular expression group. */
+export const CLOSING_KEYWORD = "(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)"
 const CLOSING_LINE = new RegExp(`^\\s*${CLOSING_KEYWORD}:?\\s+(\\S+)\\s*$`, "i")
 const SAME_REPOSITORY_REF = /^#(\d+)$/
 const QUALIFIED_REF = /^([\w.-]+\/[\w.-]+)#(\d+)$/
