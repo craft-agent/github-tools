@@ -183,6 +183,14 @@ describe("list: building the search", () => {
     expect(apiCalls(installed)).toHaveLength(0)
   })
 
+  test("refuses a query with more operators than GitHub answers, before any call", async () => {
+    const installed = useFake([searchRule()])
+    const error = await failure(read({ method: "list", query: "a OR b OR c OR d OR e OR f OR g" }))
+    expect(error.code).toBe("invalid_argument")
+    expect(error.message).toContain("more than 5 AND, OR and NOT")
+    expect(apiCalls(installed)).toHaveLength(0)
+  })
+
   test("runs the plain issue search, which keeps OR inside the repository", async () => {
     const installed = useFake([searchRule()])
     await read({ method: "list", query: "crash OR hang" })

@@ -23,23 +23,25 @@ export function quoted(name: string, value: string): string {
   return `"${value}"`
 }
 
+/**
+ * The search words of a `query` argument; blank counts as not given. Words that
+ * would search elsewhere, or that GitHub answers with nothing whatever there
+ * is, are refused.
+ */
 export function searchWords(query: string | undefined): string | undefined {
   const words = given(query)
-  if (words && SCOPE_QUALIFIER.test(words)) {
+  if (!words) return undefined
+  if (SCOPE_QUALIFIER.test(words)) {
     throw new ToolError(
       "invalid_argument",
       "query cannot name another repository or owner (repo:, org:, user:); list one repository per call.",
     )
   }
-  return words
-}
-
-/** Refuses search words with more operators than GitHub takes, which would read as "nothing found". */
-export function refuseTooManyOperators(words: string): void {
   if ((words.match(SEARCH_OPERATOR) ?? []).length > MAX_SEARCH_OPERATORS) {
     throw new ToolError(
       "invalid_argument",
-      `query has more than ${MAX_SEARCH_OPERATORS} AND, OR and NOT, for which GitHub finds nothing; use fewer words.`,
+      `query has more than ${MAX_SEARCH_OPERATORS} AND, OR and NOT, for which GitHub finds nothing; use fewer, or split the search into several calls.`,
     )
   }
+  return words
 }

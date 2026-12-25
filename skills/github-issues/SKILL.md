@@ -51,10 +51,11 @@ An issue is `12`, `#12`, `owner/repo#12` or its URL.
   `milestone` (`"none"` for none), `label`, `assignee` (`"@me"`, `"none"`) and
   extra search words in `query` (`sort:updated-desc`, `in:title crash`). It
   never reaches another repository: `repo:`, `org:` and `user:` are refused
-  in `query`; list each repository in its own call. `field.<name>:<value>` in
-  `query` filters by an issue field (`field.priority:high`,
-  `field."target date":>=2026-12-01`), and each row carries its
-  `issue_fields`.
+  in `query`; list each repository in its own call. More than five `AND`, `OR`
+  and `NOT` are refused too, since GitHub then finds nothing: split such a
+  search into several calls. `field.<name>:<value>` in `query` filters by an
+  issue field (`field.priority:high`, `field."target date":>=2026-12-01`), and
+  each row carries its `issue_fields`.
 - **`list` with `parent`** returns that issue's sub-issues instead, filtered
   by `state`; the search filters cannot be combined with it.
 - `truncated: true` means more matched than `limit` (default 30, at most

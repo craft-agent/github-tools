@@ -16,7 +16,7 @@ import {
 import { DEFAULT_LOG_LINES, MAX_LOG_LINES, failedLogSchema } from "../github/workflow-runs"
 import { DEFAULT_WAIT_SECONDS, MAX_WAIT_SECONDS } from "../poll"
 import { COMMIT_REF_PATTERN, parseNumberRef, resolveRepo } from "../refs"
-import { given, quoted, refuseTooManyOperators, searchWords, LOGIN_PATTERN, MAX_SEARCH_OPERATORS } from "../search"
+import { given, quoted, searchWords, LOGIN_PATTERN, MAX_SEARCH_OPERATORS } from "../search"
 import { defineTool, type ToolContext } from "../tool"
 import { branchReferences, branchSchema } from "./branch"
 import { pullRequestChecks } from "./checks"
@@ -81,7 +81,7 @@ const input = z.object({
     .string()
     .optional()
     .describe(
-      `list: more GitHub search words, such as "sort:updated-desc crash"; repo:, org: and user: are refused. branch: the words to search candidates with instead of the branch name's, alternatives joined with OR; at most ${MAX_SEARCH_OPERATORS} AND, OR and NOT.`,
+      `list: more GitHub search words, such as "sort:updated-desc crash". branch: the words to search candidates with instead of the branch name's, alternatives joined with OR. For both, repo:, org: and user: are refused, and more than ${MAX_SEARCH_OPERATORS} AND, OR and NOT.`,
     ),
   limit: z
     .number()
@@ -250,9 +250,7 @@ async function branch(args: Args, ctx: ToolContext) {
   if (!head) throw invalid('method "branch" needs `head`: the name of a pushed branch.')
   if (head.includes(":"))
     throw invalid("head must be a branch of the repository, by its name alone; forks are not read.")
-  const words = searchWords(args.query)
-  if (words) refuseTooManyOperators(words)
-  const options = { head, base: given(args.base), words }
+  const options = { head, base: given(args.base), words: searchWords(args.query) }
   const repo = await resolveRepo(args.repo, ctx)
   return { repo: repo.full, branch: await branchReferences(repo, options, ctx) }
 }
