@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { z } from "zod"
 import { defineTool, githubTargets } from "../core"
+import { installFakeGh } from "../testing/fake-gh"
 import { tempRepo } from "../testing/git-repo"
 import { ALL_TOOLS } from "../tools"
 import { loadSkills } from "./skills"
@@ -38,6 +39,13 @@ const cleanups: (() => void)[] = []
 afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup()
 })
+
+/** A directory to call a real tool in, beside a `gh` that fails every call: a description then says nothing, and the question is asked. */
+function directoryWithFailingGh(): string {
+  const repo = tempRepo()
+  cleanups.push(installFakeGh([]).restore, repo.cleanup)
+  return repo.dir
+}
 
 for (const version of ["V1", "V2"] as const) {
   async function asked(
@@ -129,7 +137,7 @@ for (const version of ["V1", "V2"] as const) {
     test("the real relate tool asks for each repository, resolving bare numbers against the issue", async () => {
       const request = await asked(
         { issue: "a/x#1", add_blocked_by: ["b/y#2", "3"] },
-        "/work/project",
+        directoryWithFailingGh(),
         undefined,
         "github_issue_relate",
       )
@@ -143,7 +151,7 @@ for (const version of ["V1", "V2"] as const) {
     test("the real develop tool asks for the branch repository beside the issue's", async () => {
       const request = await asked(
         { issue: "a/x#1", branch_repo: "c/z" },
-        "/work/project",
+        directoryWithFailingGh(),
         undefined,
         "github_issue_develop",
       )

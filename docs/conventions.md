@@ -796,7 +796,8 @@ changes a rule above, it says so. The discussion behind the rules is on
   `forbidden` when the viewer lacks the permission.
 - **`unauthenticated`, `gh_missing` and `gh_too_old` come from `gh`**, and
   `rate_limited` is GitHub's own refusal. The `gh` runner tells them apart (see
-  "The `gh` runner").
+  "The `gh` runner"). No answer mends a `gh` that is missing or too old, so a
+  `describe` refuses a call with these two codes as well (see "Write classes").
 
 ### Write classes of GitHub operations
 

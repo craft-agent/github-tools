@@ -2,12 +2,17 @@ import { describe, expect, test } from "bun:test"
 import { ToolError, isRefusal, type ErrorCode, type ErrorDetails } from "./errors"
 
 describe("isRefusal", () => {
-  test.each<ErrorCode>(["invalid_argument", "forbidden", "not_found", "stale", "unauthenticated"])(
-    "is true for %s",
-    (code) => {
-      expect(isRefusal(new ToolError(code, "No."))).toBe(true)
-    },
-  )
+  test.each<ErrorCode>([
+    "invalid_argument",
+    "forbidden",
+    "not_found",
+    "stale",
+    "unauthenticated",
+    "gh_missing",
+    "gh_too_old",
+  ])("is true for %s", (code) => {
+    expect(isRefusal(new ToolError(code, "No."))).toBe(true)
+  })
 
   test.each<ErrorCode>(["upstream_error", "rate_limited", "declined", "internal_error"])("is false for %s", (code) => {
     expect(isRefusal(new ToolError(code, "No."))).toBe(false)
