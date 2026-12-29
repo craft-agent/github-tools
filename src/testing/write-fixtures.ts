@@ -1,5 +1,5 @@
 import type { FakeGh, GhRule } from "./fake-gh"
-import { gqlReply } from "./gql"
+import { gqlErrors, gqlReply } from "./gql"
 
 /** Replies of GitHub the write tools meet, and a view of the writes a fake `gh` saw. */
 
@@ -74,11 +74,12 @@ export const editedRule = (number: number): GhRule => ({
   stdout: `https://github.com/octo/hello/issues/${number}\n`,
 })
 
-/** The rules most calls need, after the ones a test adds: write permission, no Issue Types and any edit succeeding. */
+/** The rules most calls need, after the ones a test adds: write permission, no Issue Types, the issue and any edit succeeding. */
 export const writeRules = (...rules: GhRule[]): GhRule[] => [
   ...rules,
   repositoryRule(),
   noIssueTypesRule(),
+  issueHeadingRule(),
   { match: "^issue edit" },
 ]
 
@@ -115,6 +116,15 @@ export const issueHeadingRule = (
       },
     },
   }),
+})
+
+/** The heading query finds no issue with the number, as for a pull request's. */
+export const noIssueHeadingRule = (): GhRule => ({
+  match: HEADING,
+  stdout: gqlErrors([{ type: "NOT_FOUND", message: "Could not resolve to an Issue with the number of 12." }], {
+    repository: { issue: null },
+  }),
+  code: 1,
 })
 
 /** An organization's issue fields as the definitions query returns them: one of each type. */

@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { gh } from "../gh"
+import { readIssueHeading } from "../github/issues"
 import { parseNumberRef } from "../refs"
 import { githubTargets } from "../github/targets"
 import { defineTool } from "../tool"
@@ -48,6 +49,8 @@ export const issueComment = defineTool({
     if (!given(args.body)) throw invalid("body cannot be blank.")
     const ref = await parseNumberRef(args.issue, args.repo, ctx, { accept: "issue" })
     const context = await writableContext(ref.repo, ctx)
+    // `gh issue comment` takes a pull request's number too; only a read of the issue refuses it.
+    await readIssueHeading({ repo: context.repo, number: ref.number }, ctx)
     const stdout = await gh(["issue", "comment", String(ref.number), "--repo", context.repo.full, "--body-file", "-"], {
       cwd: ctx.cwd,
       signal: ctx.signal,

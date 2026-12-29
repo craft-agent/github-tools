@@ -1,10 +1,13 @@
 import { describe, expect, test } from "bun:test"
 import type { GhRule } from "../../testing/fake-gh"
+import { failure } from "../../testing/issue-fixtures"
 import {
   commands,
   editedRule,
   issueFieldsRule,
+  issueHeadingRule,
   milestonesRule,
+  noIssueHeadingRule,
   repositoryRule,
   sent,
   writeRules,
@@ -34,6 +37,12 @@ describe("one gh issue edit", () => {
     })
     expect(commands(installed)).toEqual([{ args: [...EDIT, "--title", "New title"], stdin: "" }])
     expect(installed.calls().filter((args) => args.join(" ").includes("labels(first"))).toEqual([])
+  })
+
+  test("a pull request's number is not_found where no body is read, and nothing is edited", async () => {
+    const installed = use(base(noIssueHeadingRule()))
+    expect((await failure(run({ issue: "12", title: "T" }))).code).toBe("not_found")
+    expect(commands(installed)).toEqual([])
   })
 
   test("a body replaces the old one and goes on stdin, also an empty one", async () => {
@@ -97,7 +106,7 @@ describe("one gh issue edit", () => {
   })
 
   test("an issue URL names its own repository", async () => {
-    const installed = use([repositoryRule({ repo: "other/thing" }), editedRule(3)])
+    const installed = use([repositoryRule({ repo: "other/thing" }), issueHeadingRule(), editedRule(3)])
     const result = await run({ issue: "https://github.com/other/thing/issues/3", title: "T" })
     expect(result.repo).toBe("other/thing")
     expect(commands(installed)[0]!.args.slice(0, 5)).toEqual(["issue", "edit", "3", "--repo", "other/thing"])

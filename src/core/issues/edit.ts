@@ -10,7 +10,7 @@ import {
   writeIssueFields,
   type IssueFieldValues,
 } from "../github/issue-fields"
-import { readIssueFields } from "../github/issues"
+import { readIssueFields, readIssueHeading } from "../github/issues"
 import {
   kindFlags,
   kindPlacementSchema,
@@ -251,6 +251,8 @@ export const issueEdit = defineTool({
     const needsRead =
       change.appendBody !== undefined || change.kind || (change.milestone && change.createMilestone) || setsFields
     const current = needsRead ? await readIssueFields(issue, ctx) : undefined
+    // `gh issue edit` takes a pull request's number too; only a read of the issue refuses it.
+    if (!needsRead) await readIssueHeading(issue, ctx)
     const fields =
       setsFields && current
         ? {
