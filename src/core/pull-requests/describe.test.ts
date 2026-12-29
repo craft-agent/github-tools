@@ -9,7 +9,7 @@ import {
   stateRule,
 } from "../../testing/pull-request-write-fixtures"
 import { chainRules, inStack, pullRule, rawFullStack, stackFailureRule, stackRule } from "../../testing/stack-fixtures"
-import { milestonesRule } from "../../testing/write-fixtures"
+import { milestonesRule, repositoryRule } from "../../testing/write-fixtures"
 import { MAX_FACTS, MAX_HEADLINE_LENGTH, MAX_LABEL_LENGTH } from "../describe"
 import { shortSha } from "../refs"
 import { digest } from "../write-facts"
@@ -585,6 +585,22 @@ describe("github_stack_link", () => {
     })
   })
 
+  test("reads a renamed repository under its new name, as the link does", async () => {
+    const renamed = { headRepository: { nameWithOwner: "octo/renamed" } }
+    const rules = [
+      repositoryRule({ repo: "octo/renamed" }),
+      pullRule(3, null, {}, "octo/renamed"),
+      pullRule(4, 3, {}, "octo/renamed"),
+      pullRule(3, null, renamed),
+      pullRule(4, 3, renamed),
+      ...DESCRIBE_CASES.linkNew.rules,
+    ]
+    expect((await describeCase({ ...DESCRIBE_CASES.linkNew, rules }))?.facts).toEqual([
+      { label: "Layers", value: "#3 Add retry, #4 Use it" },
+      { label: "Stack", value: word("New stack") },
+    ])
+  })
+
   test.each([
     ["a pull request listed twice", { prs: [3, 3] }, DESCRIBE_CASES.linkNew.rules],
     ["a new stack of one", { prs: [3] }, DESCRIBE_CASES.linkNew.rules],
@@ -602,7 +618,8 @@ describe("github_stack_link", () => {
       [...chainRules([101], { 101: inStack(5, 1) }), pullRule(103, 101), stackRule(5, rawFullStack(5, [101, 102]))],
     ],
   ])("%s: no description", async (_name, args, rules) => {
-    expect(await describeCase({ ...DESCRIBE_CASES.linkNew, args, rules })).toBeUndefined()
+    const item = { ...DESCRIBE_CASES.linkNew, args, rules: [repositoryRule(), ...rules] }
+    expect(await describeCase(item)).toBeUndefined()
   })
 })
 

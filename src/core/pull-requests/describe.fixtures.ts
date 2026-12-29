@@ -13,7 +13,7 @@ import {
   stateRule,
 } from "../../testing/pull-request-write-fixtures"
 import { chainRules, inStack, pullRule, rawFullStack, stackRule } from "../../testing/stack-fixtures"
-import { ORIGIN, milestonesRule } from "../../testing/write-fixtures"
+import { ORIGIN, milestonesRule, repositoryRule } from "../../testing/write-fixtures"
 import { callDescription } from "../describe"
 import type { CallDescription, ToolSpec } from "../tool"
 import { prClose } from "./close"
@@ -336,13 +336,14 @@ export const DESCRIBE_CASES = {
     name: "link two pull requests into a new stack",
     tool: stackLink,
     args: { prs: [3, 4] },
-    rules: [...chainRules([3, 4]), layerRule(3, "Add retry"), layerRule(4, "Use it")],
+    rules: [repositoryRule(), ...chainRules([3, 4]), layerRule(3, "Add retry"), layerRule(4, "Use it")],
   },
   linkExtending: {
     name: "link a new layer on top of an existing stack",
     tool: stackLink,
     args: { prs: [102, 103] },
     rules: [
+      repositoryRule(),
       ...chainRules([102, 103], { 102: inStack(5, 2) }),
       stackRule(5, rawFullStack(5, [101, 102])),
       layerRule(103, "Third layer"),
@@ -353,6 +354,7 @@ export const DESCRIBE_CASES = {
     tool: stackLink,
     args: { prs: [101, 102] },
     rules: [
+      repositoryRule(),
       ...chainRules([101, 102], { 101: inStack(5, 1), 102: inStack(5, 2) }),
       stackRule(5, rawFullStack(5, [101, 102])),
     ],
