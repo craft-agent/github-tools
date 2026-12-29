@@ -104,8 +104,11 @@ export {
   callDescription,
   cut,
   cutDescription,
+  describedCall,
   omittedBy,
+  undescribed,
   wholeCallDescription,
+  type DescribedCall,
 } from "./describe"
 export { PIN_PATTERN, pinOf } from "./pin"
 export { sizeFact } from "./facts"
