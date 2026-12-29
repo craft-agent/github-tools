@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { isAbortError, isToolError } from "../errors"
 import {
   ensureField,
   ensureIssueFieldColumn,
@@ -111,6 +112,16 @@ function openBoardTitled(boards: readonly Board[], title: string): Board | undef
     )
   }
   return matches[0]
+}
+
+/** What a read gives, or `undefined` when it fails with a `ToolError`: `execute` lists such a failure in `errors` and succeeds, so a description must not fail on it. */
+async function readIfPossible<T>(read: Promise<T>): Promise<T | undefined> {
+  try {
+    return await read
+  } catch (error) {
+    if (isAbortError(error) || !isToolError(error)) throw error
+    return undefined
+  }
 }
 
 /** The standard fields; a board this call made gets exactly the standard Status options, any other only the ones it lacks. */
@@ -241,17 +252,19 @@ export const projectCreate = defineTool({
 
     const facts: CallFact[] = [{ label: "Owner", value: owner.login }]
     if (source) facts.push({ label: "Template", value: source.title })
-    if (linkRepo && (!reused || !(await isLinked(reused, linkRepo.repo, ctx)))) {
+    if (linkRepo && (!reused || !(await readIfPossible(isLinked(reused, linkRepo.repo, ctx))))) {
       facts.push({ label: "Link", value: linkRepo.repo.full })
     }
     if (standard && fresh) facts.push({ label: "Default view", value: { text: "Removed" } })
     if (standard && !source) {
-      const present = reused ? await readBoardViewNodes(reused.id, ctx) : []
-      const added = standardTemplate(dateNames)
-        .views.map((view) => view.name)
-        .filter((name) => !present.some((view) => sameTitle(view.name, name)))
-      const viewsFact = changeFact("Views", added)
-      if (viewsFact) facts.push(viewsFact)
+      const present = reused ? await readIfPossible(readBoardViewNodes(reused.id, ctx)) : []
+      if (present) {
+        const added = standardTemplate(dateNames)
+          .views.map((view) => view.name)
+          .filter((name) => !present.some((view) => sameTitle(view.name, name)))
+        const viewsFact = changeFact("Views", added)
+        if (viewsFact) facts.push(viewsFact)
+      }
     }
 
     const headline = reused
