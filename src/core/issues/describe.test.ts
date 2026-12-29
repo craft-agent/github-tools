@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { HEAD_SHA } from "../../testing/develop-fixtures"
-import { HEADING } from "../../testing/write-fixtures"
+import { HEAD_SHA, linkedBranchesRule } from "../../testing/develop-fixtures"
+import { HEADING, repositoryRule } from "../../testing/write-fixtures"
 import { MAX_FACTS, MAX_HEADLINE_LENGTH, MAX_LABEL_LENGTH } from "../describe"
 import { digest } from "../write-facts"
 import { DESCRIBE_CASES, REAL_TITLE, describeCase, type DescribeCase } from "./describe.fixtures"
@@ -222,11 +222,23 @@ describe("github_issue_develop", () => {
     })
   })
 
+  test("finds the branch linked under the new name of a renamed repository, as the call does", async () => {
+    const reusing = DESCRIBE_CASES.developReusing
+    const rules = [
+      repositoryRule({ repo: "octo/renamed" }),
+      linkedBranchesRule([{ name: "12-crash", repo: "octo/renamed" }]),
+      ...reusing.rules,
+    ]
+    expect((await describeCase({ ...reusing, rules }))?.facts).toEqual([
+      { label: "Branch", value: { text: "{name} (already linked)", values: { name: "12-crash" } } },
+    ])
+  })
+
   test("a base branch that does not exist gives no description", async () => {
     const item: DescribeCase = {
       ...DESCRIBE_CASES.developNamed,
       rules: [
-        ...DESCRIBE_CASES.developNamed.rules.slice(0, 2),
+        ...DESCRIBE_CASES.developNamed.rules.slice(0, 3),
         { match: "^api repos", stderr: "Not Found (HTTP 404)", code: 1 },
       ],
     }
