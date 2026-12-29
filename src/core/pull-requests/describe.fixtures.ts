@@ -5,7 +5,9 @@ import { ALL_METHODS, headSha, mergeStateRule, mergedState, methodsRule, stacked
 import { octoBoardRules, viewerRule } from "../../testing/project-fixtures"
 import {
   PULL_HEADING,
-  linkedIssues,
+  bodyRule,
+  closingIssuesForbiddenRule,
+  closingIssuesRule,
   pullHeadingRule,
   rawClosingIssue,
   stateRule,
@@ -53,7 +55,7 @@ export const mergeRules = (...rules: GhRule[]): GhRule[] => [
   ...rules,
   pullHeadingRule({ headRefOid: headSha(7) }),
   mergeStateRule(7),
-  stateRule(),
+  closingIssuesRule(),
   methodsRule(...ALL_METHODS),
 ]
 
@@ -164,13 +166,13 @@ export const DESCRIBE_CASES = {
       remove_labels: ["wontfix"],
       add_reviewers: ["dave", "octo/core"],
     },
-    rules: [pullHeadingRule(), stateRule({ body: "Old body" })],
+    rules: [pullHeadingRule(), bodyRule("Old body")],
   },
   editClearing: {
     name: "edit clearing the body and the milestone",
     tool: prEdit,
     args: { pr: "7", body: "", remove_milestone: true, remove_assignees: ["bob"] },
-    rules: [pullHeadingRule(), stateRule({ body: "Old body" })],
+    rules: [pullHeadingRule(), bodyRule("Old body")],
   },
   editAppending: {
     name: "edit appending to the body, with a milestone and attachments",
@@ -294,13 +296,17 @@ export const DESCRIBE_CASES = {
       head_sha: headSha(7),
     },
     rules: mergeRules(
-      stateRule(
-        linkedIssues(rawClosingIssue(12), rawClosingIssue(3, "other/thing"), {
-          ...rawClosingIssue(5),
-          state: "CLOSED",
-        }),
-      ),
+      closingIssuesRule(rawClosingIssue(12), rawClosingIssue(3, "other/thing"), {
+        ...rawClosingIssue(5),
+        state: "CLOSED",
+      }),
     ),
+  },
+  mergeClosesUnreadable: {
+    name: "merge a pull request whose closing issues cannot be read",
+    tool: prMerge,
+    args: { pr: "7", method: "merge" },
+    rules: mergeRules(closingIssuesForbiddenRule()),
   },
   mergeRebase: {
     name: "rebase",

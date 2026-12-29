@@ -65,6 +65,7 @@ export const PULL_REQUEST_TRANSLATIONS: Translations = {
     "Deleted after merge": "マージ後に削除",
     "Merge commit message": "マージコミットのメッセージ",
     Closes: "クローズする Issue",
+    "Could not be read": "読み取れませんでした",
     Reviewers: "レビュアー",
     "Pull request body": "プルリクエストの本文",
     Attachments: "添付ファイル",

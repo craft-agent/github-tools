@@ -1,5 +1,5 @@
 import type { FakeGh, GhRule } from "./fake-gh"
-import { gqlReply } from "./gql"
+import { gqlErrors, gqlReply } from "./gql"
 import { sent } from "./write-fixtures"
 
 /** Replies of GitHub the pull request write tools meet, and a view of the `gh pr` calls a fake `gh` saw. */
@@ -41,6 +41,33 @@ export const stateRule = (extra: Record<string, unknown> = {}, times?: number): 
   match: STATE,
   stdout: gqlReply({ repository: { pullRequest: rawPullRequestState(extra) } }),
   times,
+})
+
+/** A token only the query for a pull request's body alone holds. */
+const BODY = "pullRequest\\(number:\\$n\\)\\{body\\}"
+
+/** The read of pull request 7's body alone. */
+export const bodyRule = (body: string): GhRule => ({
+  match: BODY,
+  stdout: gqlReply({ repository: { pullRequest: { body } } }),
+})
+
+/** A token only the query for a pull request's closing issues alone holds. */
+const CLOSING_ISSUES = "pullRequest\\(number:\\$n\\)\\{closingIssuesReferences"
+
+/** The read of pull request 7's closing issues alone. */
+export const closingIssuesRule = (...issues: ReturnType<typeof rawClosingIssue>[]): GhRule => ({
+  match: CLOSING_ISSUES,
+  stdout: gqlReply({ repository: { pullRequest: linkedIssues(...issues) } }),
+})
+
+/** Every query that asks for closing issues is refused beside partial data, as GitHub answers one the token may not see. */
+export const closingIssuesForbiddenRule = (): GhRule => ({
+  match: "closingIssuesReferences",
+  stdout: gqlErrors([{ type: "FORBIDDEN", message: "Resource not accessible by integration" }], {
+    repository: { pullRequest: { closingIssuesReferences: { nodes: [null] } } },
+  }),
+  code: 1,
 })
 
 /** A token only the pull request heading query holds, so a fake `gh` rule can pick it. */

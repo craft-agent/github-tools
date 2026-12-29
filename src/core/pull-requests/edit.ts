@@ -12,7 +12,12 @@ import { ATTACH_MIN_GH_VERSION, ensureGhAtLeast } from "../gh"
 import { branchHead, defaultBranch } from "../github/branches"
 import type { IssueRef } from "../github/issue-refs"
 import { milestoneSchema, resolveMilestone, type MilestoneRef } from "../github/milestones"
-import { closingIssueSchema, readPullRequestState, type PullRequestState } from "../github/pull-requests"
+import {
+  closingIssueSchema,
+  readPullRequestBody,
+  readPullRequestState,
+  type PullRequestState,
+} from "../github/pull-requests"
 import { REPO_DESCRIPTION, appended, given, invalid, lastUrl, nameList, writableContext } from "../write-support"
 import { stepErrorsSchema } from "../projects/item-support"
 import { parseNumberRef } from "../refs"
@@ -224,7 +229,7 @@ export const prEdit = defineTool({
       const cleared = change.body === ""
       add({ label: "Body", value: { text: cleared ? "Cleared" : "Replaced" } })
       if (!cleared) text = { label: "New body", body: change.body }
-      pins = { body: digest((await readPullRequestState(ref, ctx)).body) }
+      pins = { body: digest(await readPullRequestBody(ref, ctx)) }
     }
     if (change.appendBody !== undefined) {
       add({ label: "Body", value: { text: "Appended" } })

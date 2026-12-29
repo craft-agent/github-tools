@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test"
 import { HEAD_SHA, branchRule } from "../../testing/develop-fixtures"
 import { headSha, mergeStateRule, mergedState, methodsRule } from "../../testing/merge-fixtures"
-import { COMMIT_SHA, PULL_HEADING, pullHeadingRule, stateRule } from "../../testing/pull-request-write-fixtures"
+import {
+  COMMIT_SHA,
+  PULL_HEADING,
+  closingIssuesForbiddenRule,
+  pullHeadingRule,
+  stateRule,
+} from "../../testing/pull-request-write-fixtures"
 import { chainRules, inStack, pullRule, rawFullStack, stackFailureRule, stackRule } from "../../testing/stack-fixtures"
 import { milestonesRule } from "../../testing/write-fixtures"
 import { MAX_FACTS, MAX_HEADLINE_LENGTH, MAX_LABEL_LENGTH } from "../describe"
@@ -156,6 +162,12 @@ describe("github_pr_edit", () => {
       text: { label: "New body", body: "Fresh body" },
       pins: { body: digest("Old body") },
     })
+  })
+
+  test("pins a replaced body by a read that does not ask for the closing issues", async () => {
+    const replacing = DESCRIBE_CASES.editReplacing
+    const rules = [closingIssuesForbiddenRule(), ...replacing.rules]
+    expect((await describeCase({ ...replacing, rules }))?.pins).toEqual({ body: digest("Old body") })
   })
 
   test("a body that clears has no text, and a removed milestone and assignee are facts", async () => {
@@ -426,6 +438,14 @@ describe("github_pr_merge", () => {
         { label: "Branch", value: word("Deleted after merge") },
       ],
       text: { label: "Merge commit message", body: "Add retry (#7)\n\nRetries three times." },
+      pins: { head_sha: headSha(7) },
+    })
+  })
+
+  test("says the closing issues could not be read, rather than nothing, when GitHub refuses them", async () => {
+    expect(await describeCase(DESCRIBE_CASES.mergeClosesUnreadable)).toEqual({
+      headline: headline("About to merge the pull request {title}"),
+      facts: [method("Merge commit"), { label: "Closes", value: word("Could not be read") }],
       pins: { head_sha: headSha(7) },
     })
   })
