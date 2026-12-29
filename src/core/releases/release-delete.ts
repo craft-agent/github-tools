@@ -47,6 +47,7 @@ export const releaseDelete = defineTool({
       pins: { release_id: String(current.id) },
     }
   },
+  needsDescription: true,
   input,
   output,
   async execute(args, ctx) {

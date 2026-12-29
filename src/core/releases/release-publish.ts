@@ -93,6 +93,7 @@ export const releasePublish = defineTool({
       pins: { head_sha: commit },
     }
   },
+  needsDescription: true,
   input,
   output,
   async execute(args, ctx) {

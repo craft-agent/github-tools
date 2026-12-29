@@ -47,6 +47,7 @@ export const rulesetDelete = defineTool({
       pins: { updated_at: ruleset.updated_at ?? "" },
     }
   },
+  needsDescription: true,
   input: z.object({
     repo: z.string().optional().describe(REPO_DESCRIPTION),
     ruleset: rulesetIdInput,

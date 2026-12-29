@@ -302,6 +302,7 @@ export const prMerge = defineTool({
       },
     }
   },
+  needsDescription: true,
   input,
   output,
   async execute(args, ctx) {
