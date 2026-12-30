@@ -1,10 +1,11 @@
 import { z } from "zod"
-import { ToolError, isToolError } from "../errors"
+import { ToolError, isAbortError, isToolError } from "../errors"
 import {
   MERGE_METHODS,
+  readClosingIssues,
   readMergeMethods,
   readMergeState,
-  readPullRequestState,
+  type ClosingIssue,
   type MergeMethod,
   type MergeState,
   type PullRequestRef,
@@ -186,6 +187,20 @@ async function lowerLayers(
   return taken
 }
 
+/** The `Closes` fact of a merge: the open issues it closes, or that they could not be read; `undefined` when it closes none. */
+async function closesFact(ref: PullRequestRef, ctx: ToolContext): Promise<CallFact | undefined> {
+  let issues: ClosingIssue[]
+  try {
+    issues = await readClosingIssues(ref, ctx)
+  } catch (error) {
+    // The merge itself never reads these, so it goes on; and no fact at all would say it closes nothing.
+    if (isAbortError(error) || !isToolError(error)) throw error
+    return { label: "Closes", value: { text: "Could not be read" } }
+  }
+  const open = issues.filter((issue) => issue.state !== CLOSED).map((issue) => `${issue.repo}#${issue.number}`)
+  return open.length > 0 ? { label: "Closes", value: open.join(" ") } : undefined
+}
+
 /**
  * Sends the merge request; `null` when another request merged the pull request
  * first. GitHub answers 409 while another merge of it is pending, with that
@@ -267,10 +282,8 @@ export const prMerge = defineTool({
     const lower = await lowerLayers(pull, ref.repo, Boolean(args.with_lower_layers), ctx)
 
     const facts: CallFact[] = [{ label: "Method", value: { text: METHOD_WORDS[method] } }]
-    const closes = (await readPullRequestState(ref, ctx)).closing_issues
-      .filter((issue) => issue.state !== CLOSED)
-      .map((issue) => `${issue.repo}#${issue.number}`)
-    if (closes.length > 0) facts.push({ label: "Closes", value: closes.join(" ") })
+    const closes = await closesFact(ref, ctx)
+    if (closes) facts.push(closes)
     if (lower.length > 0) {
       facts.push({ label: "Also merges", value: lower.map((layer) => `#${layer.number}`).join(" ") })
     }

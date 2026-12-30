@@ -9,6 +9,7 @@ import {
 } from "../../testing/board-write-fixtures"
 import { DEPENDENCIES } from "../../testing/issue-fixtures"
 import {
+  VIEWS,
   itemBoardRule,
   linkedBoardsRule,
   octoBoardRules,
@@ -437,6 +438,24 @@ describe("github_project_create", () => {
       { label: "Link", value: "octo/hello" },
       { label: "Views", value: "+Kanban +Backlog" },
     ])
+  })
+
+  test.each([
+    [
+      "links cannot be read shows the link the call will try",
+      DESCRIBE_CASES.createReuse,
+      "owner\\{__typename login\\} projectsV2",
+      [owner, { label: "Link", value: "octo/hello" }, { label: "Views", value: "+Kanban +Backlog" }],
+    ],
+    [
+      "views cannot be read leaves the views out",
+      DESCRIBE_CASES.createReuseUnlinked,
+      VIEWS,
+      [owner, { label: "Link", value: "octo/hello" }],
+    ],
+  ])("a reused board whose %s", async (_name, item, match, facts) => {
+    const rules = [{ match, stderr: "HTTP 500", code: 1 }, ...item.rules]
+    expect((await describeCase({ ...item, rules }))?.facts).toEqual(facts)
   })
 
   test("@me is the viewer's login", async () => {

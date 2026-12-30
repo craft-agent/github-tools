@@ -144,7 +144,8 @@ export const stackLink = defineTool({
     const repeated = numbers.find((number, index) => numbers.indexOf(number) !== index)
     if (repeated !== undefined) throw invalid(`#${repeated} is listed twice; list each pull request once.`)
 
-    const repo = await resolveRepo(args.repo, ctx)
+    // The current name, as in `execute`: the heads of a renamed repository's pull requests are not under the old one.
+    const { repo } = await writableContext(await resolveRepo(args.repo, ctx), ctx)
     const pulls = await readPulls(repo, numbers, ctx)
     refuseUnstackable(pulls, repo)
     refuseBrokenChain(pulls)

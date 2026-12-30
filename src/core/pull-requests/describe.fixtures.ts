@@ -5,13 +5,15 @@ import { ALL_METHODS, headSha, mergeStateRule, mergedState, methodsRule, stacked
 import { octoBoardRules, viewerRule } from "../../testing/project-fixtures"
 import {
   PULL_HEADING,
-  linkedIssues,
+  bodyRule,
+  closingIssuesForbiddenRule,
+  closingIssuesRule,
   pullHeadingRule,
   rawClosingIssue,
   stateRule,
 } from "../../testing/pull-request-write-fixtures"
 import { chainRules, inStack, pullRule, rawFullStack, stackRule } from "../../testing/stack-fixtures"
-import { ORIGIN, milestonesRule } from "../../testing/write-fixtures"
+import { ORIGIN, milestonesRule, repositoryRule } from "../../testing/write-fixtures"
 import { callDescription } from "../describe"
 import type { CallDescription, ToolSpec } from "../tool"
 import { prClose } from "./close"
@@ -53,7 +55,7 @@ export const mergeRules = (...rules: GhRule[]): GhRule[] => [
   ...rules,
   pullHeadingRule({ headRefOid: headSha(7) }),
   mergeStateRule(7),
-  stateRule(),
+  closingIssuesRule(),
   methodsRule(...ALL_METHODS),
 ]
 
@@ -164,13 +166,13 @@ export const DESCRIBE_CASES = {
       remove_labels: ["wontfix"],
       add_reviewers: ["dave", "octo/core"],
     },
-    rules: [pullHeadingRule(), stateRule({ body: "Old body" })],
+    rules: [pullHeadingRule(), bodyRule("Old body")],
   },
   editClearing: {
     name: "edit clearing the body and the milestone",
     tool: prEdit,
     args: { pr: "7", body: "", remove_milestone: true, remove_assignees: ["bob"] },
-    rules: [pullHeadingRule(), stateRule({ body: "Old body" })],
+    rules: [pullHeadingRule(), bodyRule("Old body")],
   },
   editAppending: {
     name: "edit appending to the body, with a milestone and attachments",
@@ -294,13 +296,17 @@ export const DESCRIBE_CASES = {
       head_sha: headSha(7),
     },
     rules: mergeRules(
-      stateRule(
-        linkedIssues(rawClosingIssue(12), rawClosingIssue(3, "other/thing"), {
-          ...rawClosingIssue(5),
-          state: "CLOSED",
-        }),
-      ),
+      closingIssuesRule(rawClosingIssue(12), rawClosingIssue(3, "other/thing"), {
+        ...rawClosingIssue(5),
+        state: "CLOSED",
+      }),
     ),
+  },
+  mergeClosesUnreadable: {
+    name: "merge a pull request whose closing issues cannot be read",
+    tool: prMerge,
+    args: { pr: "7", method: "merge" },
+    rules: mergeRules(closingIssuesForbiddenRule()),
   },
   mergeRebase: {
     name: "rebase",
@@ -330,13 +336,14 @@ export const DESCRIBE_CASES = {
     name: "link two pull requests into a new stack",
     tool: stackLink,
     args: { prs: [3, 4] },
-    rules: [...chainRules([3, 4]), layerRule(3, "Add retry"), layerRule(4, "Use it")],
+    rules: [repositoryRule(), ...chainRules([3, 4]), layerRule(3, "Add retry"), layerRule(4, "Use it")],
   },
   linkExtending: {
     name: "link a new layer on top of an existing stack",
     tool: stackLink,
     args: { prs: [102, 103] },
     rules: [
+      repositoryRule(),
       ...chainRules([102, 103], { 102: inStack(5, 2) }),
       stackRule(5, rawFullStack(5, [101, 102])),
       layerRule(103, "Third layer"),
@@ -347,6 +354,7 @@ export const DESCRIBE_CASES = {
     tool: stackLink,
     args: { prs: [101, 102] },
     rules: [
+      repositoryRule(),
       ...chainRules([101, 102], { 101: inStack(5, 1), 102: inStack(5, 2) }),
       stackRule(5, rawFullStack(5, [101, 102])),
     ],

@@ -307,6 +307,10 @@ const STATE_QUERY = `query($owner:String!,$name:String!,$n:Int!){repository(owne
   ${CLOSING_ISSUES_FIELD}
 }}}`
 
+const BODY_QUERY = `query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){body}}}`
+
+const CLOSING_ISSUES_QUERY = `query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){${CLOSING_ISSUES_FIELD}}}}`
+
 const HEADING_QUERY = `query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){
   id title state isDraft headRefOid baseRefName headRefName
 }}}`
@@ -519,6 +523,23 @@ export async function readPullRequestState(ref: PullRequestRef, ctx: RefContext)
     head_sha: pull.headRefOid,
     closing_issues: closingIssues(pull),
   }
+}
+
+/** The body of one pull request, in a read that asks for nothing else. */
+export async function readPullRequestBody(ref: PullRequestRef, ctx: RefContext): Promise<string> {
+  const pull = await readPullRequestNode<Pick<RawPullRequest, "body">>(BODY_QUERY, ref, {}, ctx)
+  return pull.body ?? ""
+}
+
+/** The issues GitHub links as closed by a pull request, in a read of its own: it fails when one is out of the viewer's reach. */
+export async function readClosingIssues(ref: PullRequestRef, ctx: RefContext): Promise<ClosingIssue[]> {
+  const pull = await readPullRequestNode<Pick<RawPullRequest, "closingIssuesReferences">>(
+    CLOSING_ISSUES_QUERY,
+    ref,
+    {},
+    ctx,
+  )
+  return closingIssues(pull)
 }
 
 /** What a description of a write names a pull request by: its node id, real title, state (as `stateWord` gives it), draft flag, head commit and branches. */

@@ -1,9 +1,15 @@
 import { describe, expect, test } from "bun:test"
 import { HEAD_SHA, branchRule } from "../../testing/develop-fixtures"
 import { headSha, mergeStateRule, mergedState, methodsRule } from "../../testing/merge-fixtures"
-import { COMMIT_SHA, PULL_HEADING, pullHeadingRule, stateRule } from "../../testing/pull-request-write-fixtures"
+import {
+  COMMIT_SHA,
+  PULL_HEADING,
+  closingIssuesForbiddenRule,
+  pullHeadingRule,
+  stateRule,
+} from "../../testing/pull-request-write-fixtures"
 import { chainRules, inStack, pullRule, rawFullStack, stackFailureRule, stackRule } from "../../testing/stack-fixtures"
-import { milestonesRule } from "../../testing/write-fixtures"
+import { milestonesRule, repositoryRule } from "../../testing/write-fixtures"
 import { MAX_FACTS, MAX_HEADLINE_LENGTH, MAX_LABEL_LENGTH } from "../describe"
 import { shortSha } from "../refs"
 import { digest } from "../write-facts"
@@ -156,6 +162,12 @@ describe("github_pr_edit", () => {
       text: { label: "New body", body: "Fresh body" },
       pins: { body: digest("Old body") },
     })
+  })
+
+  test("pins a replaced body by a read that does not ask for the closing issues", async () => {
+    const replacing = DESCRIBE_CASES.editReplacing
+    const rules = [closingIssuesForbiddenRule(), ...replacing.rules]
+    expect((await describeCase({ ...replacing, rules }))?.pins).toEqual({ body: digest("Old body") })
   })
 
   test("a body that clears has no text, and a removed milestone and assignee are facts", async () => {
@@ -430,6 +442,14 @@ describe("github_pr_merge", () => {
     })
   })
 
+  test("says the closing issues could not be read, rather than nothing, when GitHub refuses them", async () => {
+    expect(await describeCase(DESCRIBE_CASES.mergeClosesUnreadable)).toEqual({
+      headline: headline("About to merge the pull request {title}"),
+      facts: [method("Merge commit"), { label: "Closes", value: word("Could not be read") }],
+      pins: { head_sha: headSha(7) },
+    })
+  })
+
   test("a rebase gives its method", async () => {
     expect((await describeCase(DESCRIBE_CASES.mergeRebase))?.facts).toEqual([method("Rebase")])
   })
@@ -565,6 +585,22 @@ describe("github_stack_link", () => {
     })
   })
 
+  test("reads a renamed repository under its new name, as the link does", async () => {
+    const renamed = { headRepository: { nameWithOwner: "octo/renamed" } }
+    const rules = [
+      repositoryRule({ repo: "octo/renamed" }),
+      pullRule(3, null, {}, "octo/renamed"),
+      pullRule(4, 3, {}, "octo/renamed"),
+      pullRule(3, null, renamed),
+      pullRule(4, 3, renamed),
+      ...DESCRIBE_CASES.linkNew.rules,
+    ]
+    expect((await describeCase({ ...DESCRIBE_CASES.linkNew, rules }))?.facts).toEqual([
+      { label: "Layers", value: "#3 Add retry, #4 Use it" },
+      { label: "Stack", value: word("New stack") },
+    ])
+  })
+
   test.each([
     ["a pull request listed twice", { prs: [3, 3] }, DESCRIBE_CASES.linkNew.rules],
     ["a new stack of one", { prs: [3] }, DESCRIBE_CASES.linkNew.rules],
@@ -582,7 +618,8 @@ describe("github_stack_link", () => {
       [...chainRules([101], { 101: inStack(5, 1) }), pullRule(103, 101), stackRule(5, rawFullStack(5, [101, 102]))],
     ],
   ])("%s: no description", async (_name, args, rules) => {
-    expect(await describeCase({ ...DESCRIBE_CASES.linkNew, args, rules })).toBeUndefined()
+    const item = { ...DESCRIBE_CASES.linkNew, args, rules: [repositoryRule(), ...rules] }
+    expect(await describeCase(item)).toBeUndefined()
   })
 })
 

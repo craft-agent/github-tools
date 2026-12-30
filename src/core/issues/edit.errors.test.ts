@@ -1,7 +1,15 @@
 import { describe, expect, test } from "bun:test"
 import type { GhRule } from "../../testing/fake-gh"
 import { failure } from "../../testing/issue-fixtures"
-import { editedRule, milestonesRule, repositoryRule, sent, writeRules, writes } from "../../testing/write-fixtures"
+import {
+  editedRule,
+  issueHeadingRule,
+  milestonesRule,
+  repositoryRule,
+  sent,
+  writeRules,
+  writes,
+} from "../../testing/write-fixtures"
 import { writeHarness } from "../../testing/write-harness"
 import { issueEdit } from "./edit"
 
@@ -20,7 +28,7 @@ describe("permission", () => {
   })
 
   test("a repository of someone else is foreign", async () => {
-    use([repositoryRule({ viewer: "me" }), editedRule(12)])
+    use([repositoryRule({ viewer: "me" }), issueHeadingRule(), editedRule(12)])
     expect((await run({ issue: "12", title: "T" })).foreign).toBe(true)
   })
 })

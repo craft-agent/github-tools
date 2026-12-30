@@ -1,7 +1,14 @@
 import { describe, expect, test } from "bun:test"
 import type { GhRule } from "../../testing/fake-gh"
 import { failure } from "../../testing/issue-fixtures"
-import { commands, repositoryRule, sent, writes } from "../../testing/write-fixtures"
+import {
+  commands,
+  issueHeadingRule,
+  noIssueHeadingRule,
+  repositoryRule,
+  sent,
+  writes,
+} from "../../testing/write-fixtures"
 import { writeHarness } from "../../testing/write-harness"
 import { issueComment } from "./comment"
 
@@ -12,7 +19,7 @@ const COMMENTED: GhRule = { match: "^issue comment", stdout: `${URL}\n` }
 
 describe("commenting", () => {
   test("the body goes on stdin, and the comment's URL comes back", async () => {
-    const installed = use([repositoryRule(), COMMENTED])
+    const installed = use([repositoryRule(), issueHeadingRule(), COMMENTED])
     const body = "Fixed in `main`.\n\n- one\n- two"
     expect(await run({ issue: "#12", body })).toEqual({ repo: "octo/hello", issue: 12, url: URL, foreign: false })
     expect(commands(installed)).toEqual([
@@ -21,13 +28,19 @@ describe("commenting", () => {
   })
 
   test("the permission is read first", async () => {
-    const installed = use([repositoryRule(), COMMENTED])
+    const installed = use([repositoryRule(), issueHeadingRule(), COMMENTED])
     await run({ issue: "12", body: "Hi" })
     expect(sent(installed)[0]!.join(" ")).toContain("viewerPermission")
   })
 
+  test("a pull request's number is not_found, and nothing is posted", async () => {
+    const installed = use([repositoryRule(), noIssueHeadingRule(), COMMENTED])
+    expect((await failure(run({ issue: "12", body: "Hi" }))).code).toBe("not_found")
+    expect(commands(installed)).toEqual([])
+  })
+
   test("an issue URL names its own repository, and the repo argument serves a bare number", async () => {
-    const installed = use([repositoryRule({ repo: "other/thing" }), COMMENTED])
+    const installed = use([repositoryRule({ repo: "other/thing" }), issueHeadingRule(), COMMENTED])
     expect((await run({ issue: "https://github.com/other/thing/issues/3", body: "Hi" })).repo).toBe("other/thing")
     expect((await run({ issue: "4", repo: "other/thing", body: "Hi" })).issue).toBe(4)
     expect(commands(installed).map((call) => call.args.slice(2, 5))).toEqual([
@@ -37,12 +50,12 @@ describe("commenting", () => {
   })
 
   test("a gh that prints no URL leaves it empty, as the comment exists", async () => {
-    use([repositoryRule(), { match: "^issue comment" }])
+    use([repositoryRule(), issueHeadingRule(), { match: "^issue comment" }])
     expect((await run({ issue: "12", body: "Hi" })).url).toBe("")
   })
 
   test("a failing gh is thrown", async () => {
-    use([repositoryRule(), { match: "^issue comment", stderr: "HTTP 404: Not Found", code: 1 }])
+    use([repositoryRule(), issueHeadingRule(), { match: "^issue comment", stderr: "HTTP 404: Not Found", code: 1 }])
     expect((await failure(run({ issue: "12", body: "Hi" }))).code).toBe("not_found")
   })
 })
@@ -55,7 +68,7 @@ describe("permission", () => {
   })
 
   test("a repository of someone else is foreign", async () => {
-    use([repositoryRule({ viewer: "me" }), COMMENTED])
+    use([repositoryRule({ viewer: "me" }), issueHeadingRule(), COMMENTED])
     expect((await run({ issue: "12", body: "Hi" })).foreign).toBe(true)
   })
 })

@@ -2,7 +2,7 @@ import { branchRule, defaultBranchRule, linkedBranchesRule } from "../../testing
 import { installFakeGh, type GhRule } from "../../testing/fake-gh"
 import { tempRepo } from "../../testing/git-repo"
 import { octoBoardRules } from "../../testing/project-fixtures"
-import { ORIGIN, issueFieldsRule, issueHeadingRule, milestonesRule } from "../../testing/write-fixtures"
+import { ORIGIN, issueFieldsRule, issueHeadingRule, milestonesRule, repositoryRule } from "../../testing/write-fixtures"
 import { callDescription } from "../describe"
 import type { CallDescription, ToolSpec } from "../tool"
 import { issueClose } from "./close"
@@ -159,6 +159,7 @@ export const DESCRIBE_CASES = {
     tool: issueDevelop,
     args: { issue: "12" },
     rules: [
+      repositoryRule(),
       issueHeadingRule(),
       linkedBranchesRule(),
       defaultBranchRule("main"),
@@ -169,13 +170,13 @@ export const DESCRIBE_CASES = {
     name: "develop, a named branch from a named base",
     tool: issueDevelop,
     args: { issue: "12", branch: "12-fix", base: "release/1.x" },
-    rules: [issueHeadingRule(), linkedBranchesRule(), branchRule("octo/hello", "release/1.x", true)],
+    rules: [repositoryRule(), issueHeadingRule(), linkedBranchesRule(), branchRule("octo/hello", "release/1.x", true)],
   },
   developReusing: {
     name: "develop, a branch is linked already",
     tool: issueDevelop,
     args: { issue: "12" },
-    rules: [issueHeadingRule(), linkedBranchesRule([{ name: "12-crash" }])],
+    rules: [repositoryRule(), issueHeadingRule(), linkedBranchesRule([{ name: "12-crash" }])],
   },
 } satisfies Record<string, DescribeCase>
 

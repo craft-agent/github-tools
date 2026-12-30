@@ -2,6 +2,7 @@ import { z } from "zod"
 import { ToolError } from "../errors"
 import { branchHead, defaultBranch } from "../github/branches"
 import { createLinkedBranch, linkedBranchSchema, readLinkedBranches } from "../github/issues"
+import type { RepositoryContext } from "../github/repository"
 import { parseNumberRef, parseRepo, type RepoName } from "../refs"
 import { githubTargets } from "../github/targets"
 import { defineTool, type ToolContext } from "../tool"
@@ -73,6 +74,24 @@ function sameRepo(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase()
 }
 
+/**
+ * The contexts of the issue's repository and of the branch's, which name both
+ * as GitHub does now: linked branches come back under those names, not under
+ * what a renamed repository was called.
+ */
+async function developContexts(
+  issueRepo: RepoName,
+  requestedRepo: RepoName | undefined,
+  ctx: ToolContext,
+): Promise<{ context: RepositoryContext; branchContext: RepositoryContext }> {
+  const context = await writableContext(issueRepo, ctx)
+  const branchContext =
+    requestedRepo && !sameRepo(requestedRepo.full, context.repo.full)
+      ? await writableContext(requestedRepo, ctx)
+      : context
+  return { context, branchContext }
+}
+
 /** The branch to start from, `base` when given, else the repository's default branch, with the commit it points at. */
 async function startingPoint(
   base: string | undefined,
@@ -107,13 +126,15 @@ export const issueDevelop = defineTool({
     const branch = branchName("branch", args.branch)
     const base = branchName("base", args.base)
     const { ref, heading } = await describedIssue(args, ctx)
-    const branchRepo = args.branch_repo === undefined ? ref.repo : parseRepo(args.branch_repo)
+    const requestedRepo = args.branch_repo === undefined ? undefined : parseRepo(args.branch_repo)
     const headline = {
       text: "About to link a development branch to the issue {title}",
       values: { title: heading.title },
     }
 
-    const { branches: linked } = await readLinkedBranches(ref, ctx)
+    const { context, branchContext } = await developContexts(ref.repo, requestedRepo, ctx)
+    const branchRepo = branchContext.repo
+    const { branches: linked } = await readLinkedBranches({ repo: context.repo, number: ref.number }, ctx)
     const here = linked.filter((entry) => sameRepo(entry.repo, branchRepo.full))
     const existing = branch === undefined ? here[0] : here.find((entry) => entry.name === branch)
     if (existing) {
@@ -141,11 +162,9 @@ export const issueDevelop = defineTool({
     const ref = await parseNumberRef(args.issue, args.repo, ctx, { accept: "issue" })
     const requestedRepo = args.branch_repo === undefined ? undefined : parseRepo(args.branch_repo)
 
-    const context = await writableContext(ref.repo, ctx)
+    const { context, branchContext } = await developContexts(ref.repo, requestedRepo, ctx)
     const target = context.repo
     const issue = { repo: target, number: ref.number }
-    const branchContext =
-      requestedRepo && !sameRepo(requestedRepo.full, target.full) ? await writableContext(requestedRepo, ctx) : context
     const branchRepo = branchContext.repo
     const foreign = context.foreign || branchContext.foreign
 
