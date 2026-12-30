@@ -857,6 +857,12 @@ to them. Every write tool, whatever its class, follows it.
   A headline names the issue, pull request or board by the title GitHub
   returns; the arguments only say which one. A tool that cannot tell its
   target before it runs gives its intent alone.
+- **A call that cannot be taken back is not asked about by a number.**
+  `github_pr_merge`, `github_release_publish`, `github_release_delete`,
+  `github_ruleset_delete`, `github_run_rerun`, `github_run_cancel` and
+  `github_project_item_convert` merge, publish, delete, run, stop or convert
+  what a number, a tag or an id names. They declare `needsDescription` (see
+  "Write classes"), so while GitHub cannot be read they are refused instead.
 - **Facts this package adds** are listed here, each with the tools that give
   it. A fact appears only where it changes the answer: `State` is not shown
   for an open issue about to be closed, since it is always open.

@@ -46,6 +46,7 @@ export const runCancel = defineTool({
       ],
     }
   },
+  needsDescription: true,
   input,
   output,
   async execute(args, ctx) {

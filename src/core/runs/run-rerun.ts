@@ -76,6 +76,7 @@ export const runRerun = defineTool({
       pins: { head_sha: current.head_sha, attempt: String(current.attempt) },
     }
   },
+  needsDescription: true,
   input,
   output,
   async execute(args, ctx) {

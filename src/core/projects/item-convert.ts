@@ -89,6 +89,7 @@ export const projectItemConvert = defineTool({
       ...(body ? { text: { label: "Issue body", body } } : {}),
     }
   },
+  needsDescription: true,
   input,
   output,
   async execute(args, ctx) {
