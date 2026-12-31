@@ -122,6 +122,13 @@ describe("classifyGhFailure", () => {
     )
   })
 
+  test("a refused merge request gives its reason, which stands in details, and is classified by it", () => {
+    const refused = (message: string) => JSON.stringify({ status: "failed", details: { message } })
+    const moved = classifyGhFailure("gh: HTTP 400\n", refused("Pull request head branch was modified."), 1)
+    expect(moved.message).toBe("gh failed (exit 1): gh: HTTP 400: Pull request head branch was modified.")
+    expect(moved.code).toBe("stale")
+  })
+
   test("the message is capped, so a huge reply is not echoed whole", () => {
     expect(classifyGhFailure("x".repeat(10_000), "", 1).message.length).toBeLessThan(2100)
   })

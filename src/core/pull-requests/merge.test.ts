@@ -38,6 +38,7 @@ const MERGED_RESULT = {
   request: null,
   branches: [],
   changed: true,
+  next: null,
   notes: [],
   foreign: false,
   errors: {},

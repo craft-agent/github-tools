@@ -10,7 +10,6 @@ import {
   type MergeState,
   type PullRequestRef,
 } from "../github/pull-requests"
-import { readStack } from "../github/stacks"
 import { REPO_DESCRIPTION, given, invalid, writableContext } from "../write-support"
 import { stepErrorsSchema } from "../projects/item-support"
 import { parseNumberRef, SHA_PATTERN, shortSha, type RepoName } from "../refs"
@@ -19,22 +18,33 @@ import { StepErrors, defineTool, type CallFact, type ToolContext } from "../tool
 import { digest } from "../write-facts"
 import { branchOutcomeSchema, tidyBranches, type BranchTarget } from "./merge-branches"
 import {
+  NOTHING_FOLLOWS,
+  STACK_COMMITS,
+  nextAfter,
+  nextLayerSchema,
+  refuseStackCommits,
+  waitForNext,
+} from "./merge-layers"
+import {
+  MERGED_ELSEWHERE,
   MERGE_POLL_INTERVAL_MS,
   MERGE_POLL_TIMEOUT_MS,
   MERGE_STATUSES,
   followMerge,
-  startMerge,
-  type MergeProgress,
+  mergeFailure,
+  mergeReason,
+  requestMerge,
   type MergeRequestBody,
+  type SentOutcome,
 } from "./merge-request"
+import { landingMessage, landingNotes, mergeAsOne, readLanded, refuseUnheld, refuseUnready } from "./merge-single"
+import { planStack, readLayers, refuseUnmergeable, stackFacts, stackPin, type StackPlan } from "./merge-stack"
 import { PR_DESCRIPTION, PR_TARGETS, describedPull } from "./write-support"
 
-const CONFLICT_FAILURE = /http 409/i
 const PENDING_NOTE = "GitHub is still merging; github_pr_read view shows when it lands."
 const ENQUEUED_NOTE = "In the merge queue; it merges when the queue reaches it."
 const BRANCH_KEPT_NOTE =
   "The head branch of a pull request that has not merged yet was not deleted; delete it once it lands."
-const NO_REASON = "GitHub gave no reason"
 const MERGED = "merged"
 const CLOSED = "closed"
 const COMMIT_MESSAGE_SEPARATOR = "\n\n"
@@ -67,13 +77,13 @@ const input = z.object({
     .string()
     .optional()
     .describe(
-      "The merge or squash commit's title. Not for rebase. For a stacked merge it applies to the named pull request only.",
+      "The merge or squash commit's title. Not for rebase. For a stacked squash it applies to the named pull request only; a stack merged with merge as one commit has this as its title.",
     ),
   body: z
     .string()
     .optional()
     .describe(
-      "The merge or squash commit's message. Not for rebase. For a stacked merge it applies to the named pull request only.",
+      "The merge or squash commit's message. Not for rebase. For a stacked squash it applies to the named pull request only; for a stack merged with merge as one commit it is that commit's, which lists the layers when this is left out.",
     ),
   delete_branch: z
     .boolean()
@@ -83,14 +93,20 @@ const input = z.object({
     .boolean()
     .optional()
     .describe(
-      "For a pull request in a stack: also merge the open layers below it, which merging it does anyway (default false: refuse and list them).",
+      "For a pull request in a stack: also merge the open layers below it, which merging it does anyway (default false: refuse and list them). With merge it also finds the layers of a stack that an earlier call took apart. Not with stack_commits per_layer.",
+    ),
+  stack_commits: z
+    .enum(STACK_COMMITS)
+    .optional()
+    .describe(
+      "How a stack merged with merge lands. single (default): one merge commit for the whole stack. per_layer: one for each pull request, one layer a call from the bottom. Not for squash or rebase.",
     ),
 })
 
 const layerSchema = z.object({
   number: z.number().int(),
   state: z.string().describe("open, closed or merged."),
-  merge_commit: z.string().nullable().describe("The commit the merge made; null until it is merged."),
+  merge_commit: z.string().nullable().describe("The commit GitHub records for its merge; null until it is merged."),
 })
 
 const output = z.object({
@@ -111,6 +127,11 @@ const output = z.object({
   request: z.string().nullable().describe("GitHub's ID of the merge request; null when none was made."),
   branches: z.array(branchOutcomeSchema).describe("What became of each head branch; [] without delete_branch."),
   changed: z.boolean().describe("False when the pull request was merged already and nothing was sent."),
+  next: nextLayerSchema
+    .nullable()
+    .describe(
+      "The layer to merge next once its checks have passed, with stack_commits per_layer; null when none is left, the merge has not landed, or it was not asked.",
+    ),
   notes: z.array(z.string()).describe("What to know about the result; [] when nothing."),
   foreign: z.boolean(),
   errors: stepErrorsSchema,
@@ -122,20 +143,9 @@ const layerOf = (state: MergeState) => ({
   merge_commit: state.merge_commit,
 })
 
-const numbersOf = (numbers: readonly number[]): string => numbers.map((number) => `#${number}`).join(", ")
-
 function refuseCommitMessage(subject: string | undefined, body: string | undefined): void {
   if (subject !== undefined || body !== undefined) {
     throw invalid("subject and body are for a merge or squash commit; a rebase makes no merge commit.")
-  }
-}
-
-/** Refuses a pull request GitHub could not merge for a reason that is no rule of the repository: closed, a draft, conflicts. */
-function refuseUnmergeable(pull: MergeState, label: string): void {
-  if (pull.state === "closed") throw invalid(`${label} is closed; reopen it with github_pr_reopen first.`)
-  if (pull.draft) throw invalid(`${label} is a draft; mark it ready with github_pr_ready first.`)
-  if (pull.mergeable === "conflicting" || pull.merge_state === "dirty") {
-    throw invalid(`${label} has conflicts with ${pull.base}; resolve them first.`)
   }
 }
 
@@ -157,36 +167,6 @@ async function chooseMethod(
   throw invalid(`${repo.full} allows several merge methods; pass method: one of ${list}.`)
 }
 
-/**
- * The open layers below `pull` in its stack, which merging it takes along, read
- * for their merge state. None when it is in no stack or is the bottom one.
- * Merging them needs `withLower`; one that is a draft or in conflict is refused.
- */
-async function lowerLayers(
-  pull: MergeState,
-  repo: RepoName,
-  withLower: boolean,
-  ctx: ToolContext,
-): Promise<MergeState[]> {
-  const place = pull.stack
-  if (!place || place.position <= 1) return []
-  const stack = await readStack(repo, place.number, ctx)
-  const open = stack.layers
-    .filter((layer) => layer.position < place.position && layer.state === "open")
-    .map((layer) => layer.number)
-  if (open.length === 0) return []
-  const label = `${repo.full}#${pull.number}`
-  if (!withLower) {
-    throw invalid(
-      `${label} is layer ${place.position} of stack #${place.number}; merging it also merges the open layers below it: ${numbersOf(open)}. Pass with_lower_layers: true to merge them together, or merge #${open[0]} first.`,
-    )
-  }
-  const states = await Promise.all(open.map((number) => readMergeState({ repo, number }, ctx)))
-  const taken = states.filter((state) => state.state !== "merged")
-  for (const state of taken) refuseUnmergeable(state, `${repo.full}#${state.number} (a layer below #${pull.number})`)
-  return taken
-}
-
 /** The `Closes` fact of a merge: the open issues it closes, or that they could not be read; `undefined` when it closes none. */
 async function closesFact(ref: PullRequestRef, ctx: ToolContext): Promise<CallFact | undefined> {
   let issues: ClosingIssue[]
@@ -201,38 +181,23 @@ async function closesFact(ref: PullRequestRef, ctx: ToolContext): Promise<CallFa
   return open.length > 0 ? { label: "Closes", value: open.join(" ") } : undefined
 }
 
-/**
- * Sends the merge request; `null` when another request merged the pull request
- * first. GitHub answers 409 while another merge of it is pending, with that
- * request's ID in the body, which the `gh` runner does not pass on (it keeps
- * only GitHub's `errors`), so the other request cannot be followed: the pull
- * request is read instead, and the call goes on if it has merged by now.
- */
-async function requestMerge(
+/** The commit's message: the one given, else, for a stack that lands as one, the list of its layers. */
+const commitBody = (
+  message: string | undefined,
+  single: StackPlan["single"],
+  layers: readonly MergeState[],
+): string | undefined => message ?? (single ? landingMessage(layers) : undefined)
+
+/** Sends the one merge request that GitHub merges a pull request and the layers below it by, and follows it. */
+async function mergeByRequest(
   ref: PullRequestRef,
   label: string,
   body: MergeRequestBody,
   ctx: ToolContext,
-): Promise<MergeProgress | null> {
-  try {
-    return await startMerge(ref.repo, ref.number, body, ctx)
-  } catch (error) {
-    if (!isToolError(error) || error.code !== "stale" || !CONFLICT_FAILURE.test(error.message)) throw error
-    const now = await readMergeState(ref, ctx)
-    if (now.state === "merged") return null
-    if (now.head_sha.toLowerCase() !== body.sha.toLowerCase()) {
-      throw new ToolError(
-        "stale",
-        `${label} is at ${shortSha(now.head_sha)}, not ${shortSha(body.sha)}: new commits arrived since it was read. Nothing was merged.`,
-        { cause: error },
-      )
-    }
-    throw new ToolError(
-      "stale",
-      `Another merge of ${label} is already running; read it again with github_pr_read view.`,
-      { cause: error },
-    )
-  }
+): Promise<SentOutcome> {
+  const progress = await requestMerge(ref, label, body, ctx)
+  if (!progress) return { ...MERGED_ELSEWHERE, sent: false }
+  return { ...(await followMerge(ref.repo, ref.number, progress, ctx)), sent: true }
 }
 
 export const prMerge = defineTool({
@@ -245,8 +210,13 @@ export const prMerge = defineTool({
     "Pass head_sha, the commit that was reviewed, to merge only that: if new commits arrived the call fails with stale and merges nothing. The head merged is always the one read at the start.",
     "subject and body set the merge or squash commit's title and message; a rebase makes no merge commit, so they are refused with it.",
     "A closed pull request, a draft and one with conflicts are refused before anything is sent, and so is a merged one: it is left as it is, changed is false and nothing else merges.",
-    "Whether the branch rules and required checks are met is GitHub's to enforce: a pull request they block, or one that is behind its base or unstable, is sent anyway and GitHub's refusal is returned. Nothing bypasses the rules, and a repository that requires a merge queue queues it (status enqueued).",
-    "In a native stack, merging a layer also merges every open layer below it, each as its own commit, while the layers above stay open and GitHub retargets them. That is refused, listing the layers below, unless with_lower_layers is true; a lower layer that is a draft or in conflict is refused by name. subject and body apply to the named layer only.",
+    "Whether the branch rules and required checks are met is GitHub's to enforce: a pull request they block, or one that is behind its base or unstable, is sent anyway and GitHub's refusal is returned. Nothing bypasses the rules, and a repository that requires a merge queue queues it (status enqueued). The one exception is the layers below in a stack merged with merge as one commit.",
+    "In a native stack, merging a layer also merges every open layer below it. That is refused, listing the layers below, unless with_lower_layers is true; a lower layer that is a draft or in conflict is refused by name.",
+    "With squash or rebase GitHub merges the stack, each layer as its own commit or commits; the layers above stay open and GitHub retargets them, and subject and body apply to the named layer only.",
+    "With merge the stack lands as one merge commit: it is taken apart, each layer is moved onto the branch the stack merges into and the named one is merged alone, after which GitHub marks the others merged. If the merge is turned down, or a layer proves not ready once moved, the bases and the stack are put back, under a new stack number; when it may still be merging, or someone else changed the layers meanwhile, they are left as they are and the error says what to do. So it takes the whole stack, named by its top layer (the bottom layer can still merge alone), and since GitHub holds no lower layer to the rules here, the tool does: none may be closed, blocked, behind or set to auto-merge, and the top one must hold the commits of each. subject and body are that one commit's; without body it lists the layers.",
+    "With stack_commits per_layer the stack is not taken apart: a call merges the one layer it names, which must be the lowest open one, as a merge commit of its own, held to the rules by GitHub alone. It then waits for GitHub to rebase the next layer onto it and returns that one as next: once its checks have passed, call again for it with next.head_sha as head_sha.",
+    "With merge, a layer above one that merged before must be rebased onto that merge, which GitHub does a few seconds after it; until then it is refused, since its old branch would cross that merge in the history.",
+    "A call cut off after the top layer was moved is finished by calling again with with_lower_layers; one cut off before that is refused with it, saying to link the layers again with github_stack_link.",
     `The call waits up to ${MERGE_POLL_TIMEOUT_MS / 1000} seconds, reading the request every ${MERGE_POLL_INTERVAL_MS / 1000}. If GitHub is still merging then, status is pending with a note: read the pull request later with github_pr_read view. The result lists the pull request and the layers taken along as read after the merge.`,
     "delete_branch deletes the head branch of each pull request that merged, bottom to top, best effort and never failing the call: the default branch, a branch another open pull request is based on, one in a fork and one with new commits since the merge are kept, and branches reports each result.",
     "Merging closes the issues the pull request names, in other repositories too.",
@@ -259,6 +229,7 @@ export const prMerge = defineTool({
     const subject = given(args.subject)
     const message = given(args.body)
     if (args.method === "rebase") refuseCommitMessage(subject, message)
+    refuseStackCommits(args.stack_commits, args.method, args.with_lower_layers)
     const expectedSha = given(args.head_sha)
     if (args.head_sha !== undefined && (!expectedSha || !SHA_PATTERN.test(expectedSha))) {
       throw invalid("head_sha must be a full commit SHA of 40 hexadecimal characters.")
@@ -273,13 +244,23 @@ export const prMerge = defineTool({
 
     const method = await chooseMethod(args.method, ref.repo, ctx)
     if (method === "rebase") refuseCommitMessage(subject, message)
+    refuseStackCommits(args.stack_commits, method, args.with_lower_layers)
     if (expectedSha && pull.head_sha.toLowerCase() !== expectedSha.toLowerCase()) {
       throw new ToolError(
         "stale",
         `${label} is at ${shortSha(pull.head_sha)}, not ${shortSha(expectedSha)}: new commits arrived since it was read. Nothing was merged.`,
       )
     }
-    const lower = await lowerLayers(pull, ref.repo, Boolean(args.with_lower_layers), ctx)
+    const withLower = Boolean(args.with_lower_layers)
+    const perLayer = args.stack_commits === "per_layer"
+    const plan = await planStack(pull, ref.repo, { withLower, method, perLayer }, ctx)
+    const { lower, single } = plan
+    const layers = [...lower, pull]
+    // No waiting for a state GitHub has not worked out: a description has little time, and the run waits.
+    if (single) {
+      refuseUnready(layers, single.trunk, ref.repo)
+      await refuseUnheld(layers, ref.repo, ctx)
+    }
 
     const facts: CallFact[] = [{ label: "Method", value: { text: METHOD_WORDS[method] } }]
     const closes = await closesFact(ref, ctx)
@@ -287,9 +268,10 @@ export const prMerge = defineTool({
     if (lower.length > 0) {
       facts.push({ label: "Also merges", value: lower.map((layer) => `#${layer.number}`).join(" ") })
     }
+    facts.push(...stackFacts(plan))
     if (args.delete_branch) facts.push({ label: "Branch", value: { text: "Deleted after merge" } })
 
-    const commitMessage = [subject, message].filter(Boolean).join(COMMIT_MESSAGE_SEPARATOR)
+    const commitMessage = [subject, commitBody(message, single, layers)].filter(Boolean).join(COMMIT_MESSAGE_SEPARATOR)
     return {
       headline,
       facts,
@@ -299,6 +281,7 @@ export const prMerge = defineTool({
         ...(lower.length > 0
           ? { lower_layers: digest(lower.map((layer) => `#${layer.number}@${layer.head_sha}`).join("\n")) }
           : {}),
+        ...stackPin(plan),
       },
     }
   },
@@ -310,10 +293,12 @@ export const prMerge = defineTool({
     const subject = given(args.subject)
     const message = given(args.body)
     if (args.method === "rebase") refuseCommitMessage(subject, message)
+    refuseStackCommits(args.stack_commits, args.method, args.with_lower_layers)
     const expectedSha = given(args.head_sha)
     if (args.head_sha !== undefined && (!expectedSha || !SHA_PATTERN.test(expectedSha))) {
       throw invalid("head_sha must be a full commit SHA of 40 hexadecimal characters.")
     }
+    const perLayer = args.stack_commits === "per_layer"
 
     // 2. The permission gate and the pull request.
     const ref = await parseNumberRef(args.pr, args.repo, ctx, { accept: "pull" })
@@ -326,6 +311,8 @@ export const prMerge = defineTool({
 
     // 3. Merged already: nothing to send. Closed, a draft and conflicts are refused.
     if (pull.state === "merged") {
+      const steps = new StepErrors()
+      const { next, notes } = perLayer ? await nextAfter(pull, target, ctx, steps) : NOTHING_FOLLOWS
       return {
         ...result,
         method: args.method ?? null,
@@ -334,8 +321,9 @@ export const prMerge = defineTool({
         request: null,
         branches: [],
         changed: false,
-        notes: [],
-        errors: {},
+        next,
+        notes,
+        errors: steps.errors,
       }
     }
     refuseUnmergeable(pull, label)
@@ -343,6 +331,7 @@ export const prMerge = defineTool({
     // 4. The method.
     const method = await chooseMethod(args.method, target, ctx)
     if (method === "rebase") refuseCommitMessage(subject, message)
+    refuseStackCommits(args.stack_commits, method, args.with_lower_layers)
 
     // 5. The head the caller saw.
     if (expectedSha && pull.head_sha.toLowerCase() !== expectedSha.toLowerCase()) {
@@ -352,47 +341,55 @@ export const prMerge = defineTool({
       )
     }
 
-    // 6. The layers below, which the merge takes along.
-    const lower = await lowerLayers(pull, target, Boolean(args.with_lower_layers), ctx)
+    // 6. The layers below, which the merge takes along, and those above, which it leaves.
+    const withLower = Boolean(args.with_lower_layers)
+    const { lower, single, above } = await planStack(pull, target, { withLower, method, perLayer }, ctx)
     const layers = [...lower, pull]
 
     // 7. Merge, 8. wait for the answer.
+    const deadline = Date.now() + MERGE_POLL_TIMEOUT_MS
+    const commitMessage = commitBody(message, single, layers)
     const body: MergeRequestBody = {
       merge_method: method,
       sha: pull.head_sha,
       ...(subject ? { commit_title: subject } : {}),
-      ...(message ? { commit_message: message } : {}),
+      ...(commitMessage ? { commit_message: commitMessage } : {}),
     }
-    const sent = await requestMerge(pullRef, label, body, ctx)
-    const outcome = sent
-      ? await followMerge(target, ref.number, sent, ctx)
-      : { status: "merged" as const, message: null, uuid: null, poll_error: null }
+    const outcome = single
+      ? await mergeAsOne({ repo: target, layers, single, body }, ctx)
+      : await mergeByRequest(pullRef, label, body, ctx)
 
     // 9. Read back every pull request the merge touched.
     const steps = new StepErrors()
-    const after =
-      (await steps.record("read", () =>
-        Promise.all(layers.map((layer) => readMergeState({ repo: target, number: layer.number }, ctx))),
-      )) ?? layers
+    const numbers = layers.map((layer) => layer.number)
+    const read = await steps.record("read", () =>
+      single && outcome.status === "merged" ? readLanded(layers, target, ctx) : readLayers(numbers, target, ctx),
+    )
+    const after = read ?? layers
     const named = after[after.length - 1]!
     const status = outcome.status === "pending" && named.state === "merged" ? "merged" : outcome.status
+    const following =
+      above && status === "merged"
+        ? await waitForNext(target, above, { mergeCommit: named.merge_commit, deadline }, ctx, steps)
+        : NOTHING_FOLLOWS
 
     // 10. A failed merge is an error only when it merged nothing.
     const errors = steps.errors
     if (outcome.poll_error) errors.poll = outcome.poll_error
     if (status === "failed") {
-      const reason = outcome.message?.trim() || NO_REASON
       if (!after.some((layer) => layer.state === "merged")) {
-        throw new ToolError("upstream_error", `GitHub could not merge ${label}: ${reason.replace(/\.$/, "")}.`)
+        throw new ToolError("upstream_error", mergeFailure(label, outcome.message))
       }
-      errors.merge = reason
+      errors.merge = mergeReason(outcome.message)
     }
 
     const unmergedBranches = args.delete_branch && after.some((layer) => layer.state !== "merged")
     const notes = [
+      ...(single ? landingNotes(single, read ?? [], status) : []),
       ...(status === "pending" ? [PENDING_NOTE] : []),
       ...(status === "enqueued" ? [ENQUEUED_NOTE] : []),
       ...(unmergedBranches ? [BRANCH_KEPT_NOTE] : []),
+      ...following.notes,
     ]
     const branchTargets: BranchTarget[] = layers.flatMap((layer, index) =>
       args.delete_branch && after[index]!.state === "merged"
@@ -407,7 +404,8 @@ export const prMerge = defineTool({
       merged: after.map(layerOf),
       request: outcome.uuid,
       branches: await tidyBranches(target, branchTargets, ctx),
-      changed: sent !== null,
+      changed: outcome.sent,
+      next: following.next,
       notes,
       errors,
     }

@@ -816,6 +816,57 @@ changes a rule above, it says so. The discussion behind the rules is on
   cancelling a run. A workflow can deploy, publish or spend whatever its name
   says, and stopping one halfway can leave a deploy half done.
 
+### Merging a stack
+
+- **A stack merged with merge commits lands as one.** GitHub's own merge of
+  several layers makes a merge commit for each pull request and merges each
+  layer's branch as it was, so the branches cross in the history and none of
+  the commits stands for the whole. `github_pr_merge` takes the stack apart
+  instead, points every layer at the branch the stack merges into, and merges
+  the top one alone; GitHub marks the others merged, since their commits
+  arrived with it. A squash or a rebase makes no merge commit, so GitHub's
+  merge of the stack is used for them.
+- **It goes through GitHub's merge, never through a push.** A push that lands
+  the same commit would pass the rules of the branch by for everyone who may
+  bypass them, without a word.
+- **The layers below are held to the rules by the tool.** GitHub checks only
+  the pull request it merges, and marks the others merged whatever their
+  checks, reviews or conversations say. So a layer that is blocked, behind, a
+  draft, in conflict or set to merge by itself is refused by name, and so is
+  one whose commits the top layer does not hold. This is the one place where a
+  tool does not leave the rules to GitHub. It is checked before anything
+  changes, and again once every layer points at the branch it merges into.
+- **What was taken apart is put back when nothing merged**: the bases, then
+  the stack, which gets a new number. The failure says so, and says what is
+  left to do by hand when that fails too. A merge that may still be running,
+  after a timeout or while another request merges the same pull request, is
+  left alone: moving the base back under it could land the top layer on the
+  branch below. The layers are read again before anything is put back, and
+  left alone too when somebody else merged, closed or moved one meanwhile.
+- **A call that was cut off is finished by the same call.** The top layer is
+  moved first, so from then on it holds every commit, and the layers below are
+  found by their head commits without the stack. Cut off before that, the
+  bases still chain, and the call asks for the stack to be linked again. It
+  does not follow the bases itself: a long-lived branch with a pull request of
+  its own, such as `develop`, looks just like a layer.
+- **Only a whole stack lands as one.** With an open layer above the one named,
+  the call is refused: taking the stack apart would take that layer out of it
+  too.
+- **A stack can land layer by layer instead**, with `stack_commits:
+"per_layer"`: one merge commit for each pull request, each layer rebased onto
+  the merge of the one below, so the history stays a line of them. GitHub
+  rebases the layers above only after a merge of its own, and their checks
+  then start anew, which can take longer than a call may. So a call merges one
+  layer, waits for GitHub to rebase the next and names it with its new head
+  commit (`next`); the caller waits for the checks and calls again.
+- **A merge commit needs the merge below it in the branch.** When a lower layer
+  merged before, a layer that does not hold that merge yet is refused, however
+  the stack lands: merged as it was, its branch would cross that merge in the
+  history.
+- **The layer that merges is the one the call names.** A call for a layer with
+  open ones below it is refused, naming the lowest, rather than taken as a
+  name for the stack: a host may show the person nothing but the arguments.
+
 ### Targets
 
 - **A target is a repository or a board.** The resolvers are made by
@@ -886,9 +937,15 @@ nothing is sent` as its only fact and no text.
     `Rebase`), `Also merges` (the lower layers a merge takes along) and
     `Branch` (`Deleted after merge`) (merge), `Layers` (a stack's pull
     requests by their real titles, bottom to top), `Stack` (`New stack` or
-    `Extends a stack of N`) and `Stays` (stack link and unlink). A review's
-    text is its body followed by each line comment under its `path:line`. A
-    call that is refused before it writes asks no one.
+    `Extends a stack of N`; on a merge, `Taken apart to merge into main as one
+commit`, `Merges into main as one commit` for one taken apart before, or `One
+merge commit per layer; the rest are rebased onto main`) and `Stays`
+    (stack link and unlink; on a merge layer by layer, the layers that stay
+    open). A review's text is its body followed
+    by each line comment under its `path:line`. The text of a merge is the
+    message its commit gets, with the list of layers the tool writes when a
+    stack merges as one and no `body` is given. A call that is refused before
+    it writes asks no one.
   - Board tools: `Board` (the board's real title), `Fields` (one fact for all
     the field writes, as `Status: Todo → Done; Target: — → 2026-12-01`, since
     a field's name is data and never a fact's label), `Cleared fields`,
@@ -920,7 +977,8 @@ jobs only`, `One job` or `All jobs`), `Job` and `Debug logging`
   - A replacing body is pinned by the digest of the body it replaces, a new
     development branch by the head commit of its base, a new pull request, a
     review and a merge by the head commit of the pull request, a merge that
-    takes lower layers along by the digest of their commits, a ruleset edit
+    takes lower layers along by the digest of their commits, one that lands a
+    stack as one by the stack and the branch it lands on, a ruleset edit
     or delete by the ruleset's update time, a release publish by the full
     commit it tags, replaced release notes by their digest, a re-run by the
     commit and attempt it repeats and a workflow start by the full commit of

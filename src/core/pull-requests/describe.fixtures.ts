@@ -1,7 +1,18 @@
 import { HEAD_SHA, branchRule, defaultBranchRule } from "../../testing/develop-fixtures"
 import { installFakeGh, type GhRule } from "../../testing/fake-gh"
 import { tempRepo } from "../../testing/git-repo"
-import { ALL_METHODS, headSha, mergeStateRule, mergedState, methodsRule, stackedAt } from "../../testing/merge-fixtures"
+import {
+  ALL_METHODS,
+  compareRule,
+  headSha,
+  mergeStateRule,
+  mergedState,
+  methodsRule,
+  openPullsRule,
+  pullCommitsRule,
+  rawOpenPull,
+  stackedAt,
+} from "../../testing/merge-fixtures"
 import { octoBoardRules, viewerRule } from "../../testing/project-fixtures"
 import {
   PULL_HEADING,
@@ -14,7 +25,8 @@ import {
 } from "../../testing/pull-request-write-fixtures"
 import { chainRules, inStack, pullRule, rawFullStack, stackRule } from "../../testing/stack-fixtures"
 import { ORIGIN, milestonesRule, repositoryRule } from "../../testing/write-fixtures"
-import { callDescription } from "../describe"
+import { callDescription, describedCall } from "../describe"
+import type { ToolError } from "../errors"
 import type { CallDescription, ToolSpec } from "../tool"
 import { prClose } from "./close"
 import { prComment } from "./comment"
@@ -66,6 +78,11 @@ export const stackRules = (lower: { 3?: Record<string, unknown>; 4?: Record<stri
   mergeStateRule(3, { ...stackedAt(1, 1), ...lower[3] }),
   stackRule(1, rawFullStack(1, [3, 4, 5])),
 ]
+
+/** The top of that stack holds the commits of both layers below it. */
+export function heldRules(): GhRule[] {
+  return [3, 4].map((number) => compareRule(headSha(number), headSha(5), 0))
+}
 
 /** The heading of one layer of a stack, which a rule of the heading query picks by the pull request's number. */
 const layerRule = (number: number, title: string): GhRule => ({
@@ -326,6 +343,31 @@ export const DESCRIBE_CASES = {
     args: { pr: "5", method: "squash", with_lower_layers: true },
     rules: mergeRules(...stackRules()),
   },
+  mergeStackAsOne: {
+    name: "merge a stack of three as one commit",
+    tool: prMerge,
+    args: { pr: "5", method: "merge", with_lower_layers: true },
+    rules: mergeRules(...stackRules(), ...heldRules()),
+  },
+  mergePerLayer: {
+    name: "merge the bottom of a stack of three, layer by layer",
+    tool: prMerge,
+    args: { pr: "3", method: "merge", stack_commits: "per_layer" },
+    rules: mergeRules(...stackRules()),
+  },
+  mergeTakenApart: {
+    name: "merge a stack that was taken apart before",
+    tool: prMerge,
+    args: { pr: "5", method: "merge", with_lower_layers: true },
+    rules: mergeRules(
+      mergeStateRule(5),
+      mergeStateRule(4),
+      mergeStateRule(3),
+      openPullsRule([rawOpenPull(3), rawOpenPull(4), rawOpenPull(5)]),
+      pullCommitsRule(5, [headSha(3), headSha(4), headSha(5)]),
+      ...heldRules(),
+    ),
+  },
   mergeMerged: {
     name: "merge a pull request that is merged already",
     tool: prMerge,
@@ -399,22 +441,32 @@ export const DESCRIBE_CASES = {
   },
 } satisfies Record<string, DescribeCase>
 
-/**
- * Describes a case in a throwaway working tree whose origin is `octo/hello`,
- * with the fake `gh` it needs; `seen` gets the arguments of every call the
- * description made to `gh`.
- */
-export async function describeCase(
+/** Runs `describe` for a case in a throwaway working tree whose origin is `octo/hello`, with the fake `gh` it needs. */
+async function inCase<T>(
   item: DescribeCase,
+  describe: (cwd: string) => Promise<T>,
   seen?: (calls: string[][]) => void,
-): Promise<CallDescription | undefined> {
+) {
   const repo = tempRepo(ORIGIN)
   const fake = installFakeGh(item.rules)
   try {
-    return await callDescription(item.tool, item.args, { cwd: repo.dir })
+    return await describe(repo.dir)
   } finally {
     seen?.(fake.calls())
     fake.restore()
     repo.cleanup()
   }
+}
+
+/** The description of a case; `seen` gets the arguments of every call it made to `gh`. */
+export function describeCase(
+  item: DescribeCase,
+  seen?: (calls: string[][]) => void,
+): Promise<CallDescription | undefined> {
+  return inCase(item, (cwd) => callDescription(item.tool, item.args, { cwd }), seen)
+}
+
+/** Why a case could not be described; `undefined` when it was. */
+export function describeFailure(item: DescribeCase): Promise<ToolError | undefined> {
+  return inCase(item, async (cwd) => (await describedCall(item.tool, item.args, { cwd })).failure)
 }

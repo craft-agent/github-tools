@@ -201,7 +201,9 @@ function stoppedError(result: ExecResult, timeoutMs: number): ToolError | undefi
  * The details of a REST error body `gh api` prints on stdout, such as
  * `{"message":"Unprocessable Entity","errors":["Line could not be resolved"]}`:
  * its `errors` as text (a string, or an object's `message`), else nothing.
- * stderr then says only `gh: Unprocessable Entity (HTTP 422)`.
+ * stderr then says only `gh: Unprocessable Entity (HTTP 422)`. The merge
+ * endpoint puts its reason in `details` instead, and stderr says no more than
+ * `gh: HTTP 400`.
  */
 function restErrorDetails(stdout: string): string[] {
   let body: unknown
@@ -210,9 +212,10 @@ function restErrorDetails(stdout: string): string[] {
   } catch {
     return []
   }
-  const errors = typeof body === "object" && body !== null ? (body as { errors?: unknown }).errors : undefined
-  if (!Array.isArray(errors)) return []
-  return errors.flatMap((entry) => {
+  if (typeof body !== "object" || body === null) return []
+  const { errors, details } = body as { errors?: unknown; details?: unknown }
+  const entries = Array.isArray(errors) ? errors : [details]
+  return entries.flatMap((entry) => {
     if (typeof entry === "string") return [entry]
     const message = typeof entry === "object" && entry !== null ? (entry as { message?: unknown }).message : undefined
     return typeof message === "string" ? [message] : []

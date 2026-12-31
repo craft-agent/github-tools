@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { ToolError, isToolError } from "../errors"
-import { graphql, paginate, type Vars } from "../gh"
+import { gh, graphql, paginate, type Vars } from "../gh"
 import { SHA_PATTERN, type RefContext, type RepoName } from "../refs"
 import {
   checkBucket,
@@ -159,6 +159,7 @@ export type MergeMethod = (typeof MERGE_METHODS)[number]
 /** What a merge needs to know of a pull request: whether it can merge, its head, and its place in a stack. */
 export type MergeState = {
   number: number
+  title: string
   /** open, closed or merged. */
   state: string
   draft: boolean
@@ -172,6 +173,8 @@ export type MergeState = {
   cross_repository: boolean
   /** The commit the merge made; `null` until it is merged. */
   merge_commit: string | null
+  /** Whether GitHub is set to merge it by itself once it can. */
+  auto_merge: boolean
   /** The native stack the pull request is in; `null` when it is in none. Position 1 is the bottom. */
   stack: { number: number; position: number } | null
 }
@@ -318,7 +321,7 @@ const HEADING_QUERY = `query($owner:String!,$name:String!,$n:Int!){repository(ow
 const HEAD_QUERY = `query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){headRefOid changedFiles state}}}`
 
 const MERGE_STATE_QUERY = `query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){
-  number state isDraft mergeable mergeStateStatus headRefOid headRefName baseRefName isCrossRepository mergeCommit{oid} stack{number} stackEntry{position}
+  number title state isDraft mergeable mergeStateStatus headRefOid headRefName baseRefName isCrossRepository mergeCommit{oid} autoMergeRequest{mergeMethod} stack{number} stackEntry{position}
 }}}`
 
 const MERGE_METHODS_QUERY = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}}`
@@ -623,6 +626,7 @@ export async function readMergeState(ref: PullRequestRef, ctx: RefContext): Prom
     Pick<
       RawPullRequest,
       | "number"
+      | "title"
       | "state"
       | "isDraft"
       | "mergeable"
@@ -631,11 +635,13 @@ export async function readMergeState(ref: PullRequestRef, ctx: RefContext): Prom
       | "headRefName"
       | "baseRefName"
       | "isCrossRepository"
+      | "autoMergeRequest"
       | "stackEntry"
     > & { mergeCommit?: { oid: string } | null; stack?: { number: number } | null }
   >(MERGE_STATE_QUERY, ref, {}, ctx)
   return {
     number: pull.number,
+    title: pull.title,
     state: stateWord(pull.state),
     draft: pull.isDraft,
     mergeable: stateWord(pull.mergeable),
@@ -645,8 +651,18 @@ export async function readMergeState(ref: PullRequestRef, ctx: RefContext): Prom
     base: pull.baseRefName,
     cross_repository: pull.isCrossRepository,
     merge_commit: pull.mergeCommit?.oid ?? null,
+    auto_merge: Boolean(pull.autoMergeRequest),
     stack: pull.stack && pull.stackEntry ? { number: pull.stack.number, position: pull.stackEntry.position } : null,
   }
+}
+
+/** Moves a pull request onto the branch `base`. */
+export async function setPullRequestBase(ref: PullRequestRef, base: string, ctx: RefContext): Promise<void> {
+  await gh(["api", "-X", "PATCH", `repos/${ref.repo.full}/pulls/${ref.number}`, "--input", "-"], {
+    cwd: ctx.cwd,
+    signal: ctx.signal,
+    stdin: JSON.stringify({ base }),
+  })
 }
 
 /** The merge methods the repository allows, in the order of `MERGE_METHODS`. */
