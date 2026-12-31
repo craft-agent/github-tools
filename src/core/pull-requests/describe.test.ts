@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import { HEAD_SHA, branchRule } from "../../testing/develop-fixtures"
 import {
+  compareRule,
   headSha,
+  mergeSha,
   mergeStateRule,
   mergedState,
   methodsRule,
@@ -566,7 +568,61 @@ describe("github_pr_merge", () => {
     expect(description?.pins?.stack).toBe("none onto main")
   })
 
+  test("a stack merged layer by layer says so, lists what stays and pins the stack", async () => {
+    expect(await describeCase(DESCRIBE_CASES.mergePerLayer)).toEqual({
+      headline: headline("About to merge the pull request {title}"),
+      facts: [
+        method("Merge commit"),
+        {
+          label: "Stack",
+          value: { text: "One merge commit per layer; the rest are rebased onto {base}", values: { base: "main" } },
+        },
+        { label: "Stays", value: "#4 #5" },
+      ],
+      pins: { head_sha: headSha(3), stack: "#1 onto main" },
+    })
+  })
+
+  test("the last layer of a stack merged layer by layer reads as any merge", async () => {
+    const item: DescribeCase = {
+      ...DESCRIBE_CASES.mergePerLayer,
+      args: { pr: "7", method: "merge", stack_commits: "per_layer" },
+      rules: mergeRules(),
+    }
+    expect((await describeCase(item))?.facts).toEqual([method("Merge commit")])
+    expect((await describeCase(item))?.pins).toEqual({ head_sha: headSha(7) })
+  })
+
   test.each([
+    [
+      "a layer above the bottom, layer by layer",
+      { pr: "5", method: "merge", stack_commits: "per_layer" },
+      mergeRules(...stackRules()),
+      "each call merges one layer, from the bottom: merge #3 first",
+    ],
+    [
+      "a layer not yet rebased onto the merge below it",
+      { pr: "4", method: "merge", stack_commits: "per_layer" },
+      mergeRules(
+        mergeStateRule(4, inStack(1, 2)),
+        mergeStateRule(3, mergedState(3)),
+        stackRule(1, rawFullStack(1, [3, 4, 5], { 3: { state: "closed", merged_at: "2026-11-02T00:00:00Z" } })),
+        compareRule(mergeSha(3), headSha(4), 1),
+      ),
+      "octo/hello#4 is not rebased onto the merge of #3 yet",
+    ],
+    [
+      "layer by layer with with_lower_layers",
+      { pr: "5", method: "merge", stack_commits: "per_layer", with_lower_layers: true },
+      mergeRules(),
+      "leave with_lower_layers out",
+    ],
+    [
+      "stack_commits with a squash",
+      { pr: "5", method: "squash", stack_commits: "per_layer" },
+      mergeRules(),
+      "is for merge commits",
+    ],
     [
       "a lower layer that is blocked",
       { pr: "5", method: "merge", with_lower_layers: true },

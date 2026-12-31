@@ -57,6 +57,7 @@ describe("a stack merged with a merge commit", () => {
       request: null,
       branches: [],
       changed: true,
+      next: null,
       notes: [TAKEN_APART],
       foreign: false,
       errors: {},

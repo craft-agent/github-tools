@@ -349,6 +349,12 @@ export const DESCRIBE_CASES = {
     args: { pr: "5", method: "merge", with_lower_layers: true },
     rules: mergeRules(...stackRules(), ...heldRules()),
   },
+  mergePerLayer: {
+    name: "merge the bottom of a stack of three, layer by layer",
+    tool: prMerge,
+    args: { pr: "3", method: "merge", stack_commits: "per_layer" },
+    rules: mergeRules(...stackRules()),
+  },
   mergeTakenApart: {
     name: "merge a stack that was taken apart before",
     tool: prMerge,

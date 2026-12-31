@@ -102,7 +102,7 @@ describe("part of a stack", () => {
     const error = await failure(run({ ...ASKED, pr: "2" }))
     expect([error.code, error.message]).toEqual([
       "invalid_argument",
-      "octo/hello#2 is layer 2 of stack #1, with open layers above it: #3. A merge commit takes in a whole stack: merge #3, its top layer, or merge #1 alone.",
+      'octo/hello#2 is layer 2 of stack #1, with open layers above it: #3. A merge commit takes in a whole stack: merge #3, its top layer, or go layer by layer from #1 with stack_commits: "per_layer".',
     ])
     expect(writes(installed)).toEqual([])
   })

@@ -67,6 +67,7 @@ describe("a layer above the bottom", () => {
       request: null,
       branches: [],
       changed: true,
+      next: null,
       notes: [],
       foreign: false,
       errors: {},

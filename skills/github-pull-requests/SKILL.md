@@ -248,13 +248,19 @@ enforce; nothing is bypassed.
 
 ### Merging a stack
 
-| `method` | What a stack leaves on the trunk                                  | `subject` and `body`          |
-| -------- | ----------------------------------------------------------------- | ----------------------------- |
-| `merge`  | one merge commit for the whole stack, every layer's commits in it | the one commit's              |
-| `squash` | one commit for each layer                                         | the named layer's commit only |
-| `rebase` | every commit of every layer, replayed                             | refused                       |
+| `method`                                | What a stack leaves on the trunk                                  | `subject` and `body`          |
+| --------------------------------------- | ----------------------------------------------------------------- | ----------------------------- |
+| `merge`                                 | one merge commit for the whole stack, every layer's commits in it | the one commit's              |
+| `merge` with `stack_commits: per_layer` | one merge commit for each layer, one on top of the other          | the layer the call merges     |
+| `squash`                                | one commit for each layer                                         | the named layer's commit only |
+| `rebase`                                | every commit of every layer, replayed                             | refused                       |
 
-With `merge`, name the **top** layer and pass `with_lower_layers: true`:
+Follow how the repository's history looks. When it does not tell, use one merge
+commit for a stack that serves one goal, and ask the user before going layer by
+layer: it takes one approval and one run of the checks for each layer.
+
+**One merge commit for the stack.** Name the **top** layer with `method: "merge"`
+and `with_lower_layers: true`:
 
 - The tool takes the stack apart, moves each layer onto the trunk and merges
   the top one alone; GitHub then marks the others merged. The stack is gone
@@ -270,8 +276,8 @@ With `merge`, name the **top** layer and pass `with_lower_layers: true`:
   stack from its top, or the bottom layer alone, which leaves the rest stacked.
 - When GitHub refuses the merge, the bases and the stack are put back and the
   error gives the stack's new number. Linking the layers again can start their
-  checks anew, so wait for them before another try. When it says that something could not be
-  put back, do what it names (`github_pr_edit` for a base, then
+  checks anew, so wait for them before another try. When it says that something
+  could not be put back, do what it names (`github_pr_edit` for a base, then
   `github_stack_link`) before trying again. When somebody else changed the
   layers meanwhile, nothing is put back: read each layer with `view` and tell
   the user before going on.
@@ -280,6 +286,25 @@ With `merge`, name the **top** layer and pass `with_lower_layers: true`:
   again, **with `with_lower_layers: true`**: it finds the layers without the
   stack. Without that argument the top layer merges alone, and the layers it
   holds land unchecked.
+
+**One merge commit for each layer.** Name the **bottom** open layer with
+`method: "merge"` and `stack_commits: "per_layer"`, without
+`with_lower_layers`:
+
+1. The call merges that one layer, waits for GitHub to rebase the next onto it,
+   and returns `next`: its number and its new head commit.
+2. The rebase starts that layer's checks anew. Wait for them with
+   `github_pr_read` `checks` on `next.pr`.
+3. Call again with `pr: next.pr` and `head_sha: next.head_sha`. The stack is done
+   when a call ends `merged` with `next: null` and no `errors.next`.
+
+When `next.rebased` is false, `errors.next` is set, the call ended `pending` or
+`enqueued`, or it was cut off, make **the same call again**: once the layer has
+merged it merges nothing and returns `next` anew. Never merge a layer that is
+not rebased yet; the call refuses it too.
+
+GitHub rewrites the branches of the layers above at each step, so local copies
+of them are behind: fetch before working on them again.
 
 ## Attachments
 
