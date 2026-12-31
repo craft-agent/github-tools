@@ -1,12 +1,15 @@
 import { ToolError, isAbortError, isToolError } from "../errors"
 import { ghJson } from "../gh"
-import type { MergeMethod } from "../github/pull-requests"
+import { readMergeState, type MergeMethod, type PullRequestRef } from "../github/pull-requests"
 import { STACK_API_VERSION } from "../github/stacks"
 import { pause } from "../poll"
-import type { RepoName } from "../refs"
+import { shortSha, type RepoName } from "../refs"
 import type { ToolContext } from "../tool"
 
 /** GitHub's asynchronous merge endpoint: one request for every pull request, stacked or not, and the wait for its answer. */
+
+const CONFLICT_FAILURE = /http 409/i
+const NO_REASON = "GitHub gave no reason"
 
 /** How often a pending merge request is read again, and for how long. */
 export const MERGE_POLL_INTERVAL_MS = 3000
@@ -46,6 +49,19 @@ export type MergeOutcome = MergeProgress & {
 
 export type MergeTiming = { intervalMs: number; timeoutMs: number }
 
+/** How a merge ended, and whether this call sent anything toward it. */
+export type SentOutcome = MergeOutcome & { sent: boolean }
+
+/** The outcome of a pull request that merged without this call having anything to follow. */
+export const MERGED_ELSEWHERE: MergeOutcome = { status: "merged", message: null, uuid: null, poll_error: null }
+
+/** Why GitHub could not merge, as it said it. */
+export const mergeReason = (message: string | null): string => message?.trim() || NO_REASON
+
+/** The message of a merge GitHub could not make. */
+export const mergeFailure = (label: string, message: string | null): string =>
+  `GitHub could not merge ${label}: ${mergeReason(message).replace(/\.$/, "")}.`
+
 const DEFAULT_TIMING: MergeTiming = { intervalMs: MERGE_POLL_INTERVAL_MS, timeoutMs: MERGE_POLL_TIMEOUT_MS }
 
 function progressOf(reply: RawMergeReply | null, fallbackUuid: string | null = null): MergeProgress {
@@ -71,6 +87,40 @@ export async function startMerge(
     { cwd: ctx.cwd, signal: ctx.signal, stdin: JSON.stringify(body) },
   )
   return progressOf(reply)
+}
+
+/**
+ * Sends the merge request; `null` when another request merged the pull request
+ * first. GitHub answers 409 while another merge of it is pending, with that
+ * request's ID in the body, which the `gh` runner does not pass on (it keeps
+ * only GitHub's `errors`), so the other request cannot be followed: the pull
+ * request is read instead, and the call goes on if it has merged by now.
+ */
+export async function requestMerge(
+  ref: PullRequestRef,
+  label: string,
+  body: MergeRequestBody,
+  ctx: ToolContext,
+): Promise<MergeProgress | null> {
+  try {
+    return await startMerge(ref.repo, ref.number, body, ctx)
+  } catch (error) {
+    if (!isToolError(error) || error.code !== "stale" || !CONFLICT_FAILURE.test(error.message)) throw error
+    const now = await readMergeState(ref, ctx)
+    if (now.state === "merged") return null
+    if (now.head_sha.toLowerCase() !== body.sha.toLowerCase()) {
+      throw new ToolError(
+        "stale",
+        `${label} is at ${shortSha(now.head_sha)}, not ${shortSha(body.sha)}: new commits arrived since it was read. Nothing was merged.`,
+        { cause: error },
+      )
+    }
+    throw new ToolError(
+      "stale",
+      `Another merge of ${label} is already running; read it again with github_pr_read view.`,
+      { cause: error },
+    )
+  }
 }
 
 /**

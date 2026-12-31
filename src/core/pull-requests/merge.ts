@@ -10,7 +10,6 @@ import {
   type MergeState,
   type PullRequestRef,
 } from "../github/pull-requests"
-import { readStack } from "../github/stacks"
 import { REPO_DESCRIPTION, given, invalid, writableContext } from "../write-support"
 import { stepErrorsSchema } from "../projects/item-support"
 import { parseNumberRef, SHA_PATTERN, shortSha, type RepoName } from "../refs"
@@ -19,22 +18,24 @@ import { StepErrors, defineTool, type CallFact, type ToolContext } from "../tool
 import { digest } from "../write-facts"
 import { branchOutcomeSchema, tidyBranches, type BranchTarget } from "./merge-branches"
 import {
+  MERGED_ELSEWHERE,
   MERGE_POLL_INTERVAL_MS,
   MERGE_POLL_TIMEOUT_MS,
   MERGE_STATUSES,
   followMerge,
-  startMerge,
-  type MergeProgress,
+  mergeFailure,
+  mergeReason,
+  requestMerge,
   type MergeRequestBody,
+  type SentOutcome,
 } from "./merge-request"
+import { lowerLayers, readLayers, refuseUnmergeable } from "./merge-stack"
 import { PR_DESCRIPTION, PR_TARGETS, describedPull } from "./write-support"
 
-const CONFLICT_FAILURE = /http 409/i
 const PENDING_NOTE = "GitHub is still merging; github_pr_read view shows when it lands."
 const ENQUEUED_NOTE = "In the merge queue; it merges when the queue reaches it."
 const BRANCH_KEPT_NOTE =
   "The head branch of a pull request that has not merged yet was not deleted; delete it once it lands."
-const NO_REASON = "GitHub gave no reason"
 const MERGED = "merged"
 const CLOSED = "closed"
 const COMMIT_MESSAGE_SEPARATOR = "\n\n"
@@ -122,20 +123,9 @@ const layerOf = (state: MergeState) => ({
   merge_commit: state.merge_commit,
 })
 
-const numbersOf = (numbers: readonly number[]): string => numbers.map((number) => `#${number}`).join(", ")
-
 function refuseCommitMessage(subject: string | undefined, body: string | undefined): void {
   if (subject !== undefined || body !== undefined) {
     throw invalid("subject and body are for a merge or squash commit; a rebase makes no merge commit.")
-  }
-}
-
-/** Refuses a pull request GitHub could not merge for a reason that is no rule of the repository: closed, a draft, conflicts. */
-function refuseUnmergeable(pull: MergeState, label: string): void {
-  if (pull.state === "closed") throw invalid(`${label} is closed; reopen it with github_pr_reopen first.`)
-  if (pull.draft) throw invalid(`${label} is a draft; mark it ready with github_pr_ready first.`)
-  if (pull.mergeable === "conflicting" || pull.merge_state === "dirty") {
-    throw invalid(`${label} has conflicts with ${pull.base}; resolve them first.`)
   }
 }
 
@@ -157,36 +147,6 @@ async function chooseMethod(
   throw invalid(`${repo.full} allows several merge methods; pass method: one of ${list}.`)
 }
 
-/**
- * The open layers below `pull` in its stack, which merging it takes along, read
- * for their merge state. None when it is in no stack or is the bottom one.
- * Merging them needs `withLower`; one that is a draft or in conflict is refused.
- */
-async function lowerLayers(
-  pull: MergeState,
-  repo: RepoName,
-  withLower: boolean,
-  ctx: ToolContext,
-): Promise<MergeState[]> {
-  const place = pull.stack
-  if (!place || place.position <= 1) return []
-  const stack = await readStack(repo, place.number, ctx)
-  const open = stack.layers
-    .filter((layer) => layer.position < place.position && layer.state === "open")
-    .map((layer) => layer.number)
-  if (open.length === 0) return []
-  const label = `${repo.full}#${pull.number}`
-  if (!withLower) {
-    throw invalid(
-      `${label} is layer ${place.position} of stack #${place.number}; merging it also merges the open layers below it: ${numbersOf(open)}. Pass with_lower_layers: true to merge them together, or merge #${open[0]} first.`,
-    )
-  }
-  const states = await Promise.all(open.map((number) => readMergeState({ repo, number }, ctx)))
-  const taken = states.filter((state) => state.state !== "merged")
-  for (const state of taken) refuseUnmergeable(state, `${repo.full}#${state.number} (a layer below #${pull.number})`)
-  return taken
-}
-
 /** The `Closes` fact of a merge: the open issues it closes, or that they could not be read; `undefined` when it closes none. */
 async function closesFact(ref: PullRequestRef, ctx: ToolContext): Promise<CallFact | undefined> {
   let issues: ClosingIssue[]
@@ -201,38 +161,16 @@ async function closesFact(ref: PullRequestRef, ctx: ToolContext): Promise<CallFa
   return open.length > 0 ? { label: "Closes", value: open.join(" ") } : undefined
 }
 
-/**
- * Sends the merge request; `null` when another request merged the pull request
- * first. GitHub answers 409 while another merge of it is pending, with that
- * request's ID in the body, which the `gh` runner does not pass on (it keeps
- * only GitHub's `errors`), so the other request cannot be followed: the pull
- * request is read instead, and the call goes on if it has merged by now.
- */
-async function requestMerge(
+/** Sends the one merge request that GitHub merges a pull request and the layers below it by, and follows it. */
+async function mergeByRequest(
   ref: PullRequestRef,
   label: string,
   body: MergeRequestBody,
   ctx: ToolContext,
-): Promise<MergeProgress | null> {
-  try {
-    return await startMerge(ref.repo, ref.number, body, ctx)
-  } catch (error) {
-    if (!isToolError(error) || error.code !== "stale" || !CONFLICT_FAILURE.test(error.message)) throw error
-    const now = await readMergeState(ref, ctx)
-    if (now.state === "merged") return null
-    if (now.head_sha.toLowerCase() !== body.sha.toLowerCase()) {
-      throw new ToolError(
-        "stale",
-        `${label} is at ${shortSha(now.head_sha)}, not ${shortSha(body.sha)}: new commits arrived since it was read. Nothing was merged.`,
-        { cause: error },
-      )
-    }
-    throw new ToolError(
-      "stale",
-      `Another merge of ${label} is already running; read it again with github_pr_read view.`,
-      { cause: error },
-    )
-  }
+): Promise<SentOutcome> {
+  const progress = await requestMerge(ref, label, body, ctx)
+  if (!progress) return { ...MERGED_ELSEWHERE, sent: false }
+  return { ...(await followMerge(ref.repo, ref.number, progress, ctx)), sent: true }
 }
 
 export const prMerge = defineTool({
@@ -363,17 +301,13 @@ export const prMerge = defineTool({
       ...(subject ? { commit_title: subject } : {}),
       ...(message ? { commit_message: message } : {}),
     }
-    const sent = await requestMerge(pullRef, label, body, ctx)
-    const outcome = sent
-      ? await followMerge(target, ref.number, sent, ctx)
-      : { status: "merged" as const, message: null, uuid: null, poll_error: null }
+    const outcome = await mergeByRequest(pullRef, label, body, ctx)
 
     // 9. Read back every pull request the merge touched.
     const steps = new StepErrors()
-    const after =
-      (await steps.record("read", () =>
-        Promise.all(layers.map((layer) => readMergeState({ repo: target, number: layer.number }, ctx))),
-      )) ?? layers
+    const numbers = layers.map((layer) => layer.number)
+    const read = await steps.record("read", () => readLayers(numbers, target, ctx))
+    const after = read ?? layers
     const named = after[after.length - 1]!
     const status = outcome.status === "pending" && named.state === "merged" ? "merged" : outcome.status
 
@@ -381,11 +315,10 @@ export const prMerge = defineTool({
     const errors = steps.errors
     if (outcome.poll_error) errors.poll = outcome.poll_error
     if (status === "failed") {
-      const reason = outcome.message?.trim() || NO_REASON
       if (!after.some((layer) => layer.state === "merged")) {
-        throw new ToolError("upstream_error", `GitHub could not merge ${label}: ${reason.replace(/\.$/, "")}.`)
+        throw new ToolError("upstream_error", mergeFailure(label, outcome.message))
       }
-      errors.merge = reason
+      errors.merge = mergeReason(outcome.message)
     }
 
     const unmergedBranches = args.delete_branch && after.some((layer) => layer.state !== "merged")
@@ -407,7 +340,7 @@ export const prMerge = defineTool({
       merged: after.map(layerOf),
       request: outcome.uuid,
       branches: await tidyBranches(target, branchTargets, ctx),
-      changed: sent !== null,
+      changed: outcome.sent,
       notes,
       errors,
     }
