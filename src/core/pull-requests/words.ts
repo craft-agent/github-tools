@@ -49,6 +49,8 @@ export const PULL_REQUEST_TRANSLATIONS: Translations = {
     "New stack": "新しいスタック",
     "Extends a stack of {count}": "{count} 件のスタックを延長",
     "Merged and queued layers stay": "マージ済みとキュー済みのレイヤーは残ります",
+    "Taken apart to merge into {base} as one commit": "解除して {base} に 1 つのコミットとしてマージ",
+    "Merges into {base} as one commit": "{base} に 1 つのコミットとしてマージ",
     "Already linked; nothing is sent": "すでにスタックにまとめ済みです（何も送信されません）",
     "In no stack; nothing is sent": "スタックに属していません（何も送信されません）",
     "No layer can leave; nothing is sent": "外せるレイヤーがありません（何も送信されません）",

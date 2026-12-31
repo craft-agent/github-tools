@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test"
 import { HEAD_SHA, branchRule } from "../../testing/develop-fixtures"
-import { headSha, mergeStateRule, mergedState, methodsRule } from "../../testing/merge-fixtures"
+import {
+  headSha,
+  mergeStateRule,
+  mergedState,
+  methodsRule,
+  openPullsRule,
+  rawOpenPull,
+} from "../../testing/merge-fixtures"
 import {
   COMMIT_SHA,
   PULL_HEADING,
@@ -18,6 +25,8 @@ import {
   REAL_TITLE,
   createRules,
   describeCase,
+  describeFailure,
+  heldRules,
   mergeRules,
   reviewRules,
   stackRules,
@@ -496,10 +505,91 @@ describe("github_pr_merge", () => {
     expect(description?.pins).toEqual({ head_sha: headSha(5), lower_layers: digest(`#4@${headSha(4)}`) })
   })
 
+  const layerList = "- #3 Pull request 3\n- #4 Pull request 4\n- #5 Pull request 5"
+
+  test("a stack merged with a merge commit says it is taken apart and shows the message that lists its layers", async () => {
+    expect(await describeCase(DESCRIBE_CASES.mergeStackAsOne)).toEqual({
+      headline: headline("About to merge the pull request {title}"),
+      facts: [
+        method("Merge commit"),
+        { label: "Also merges", value: "#3 #4" },
+        {
+          label: "Stack",
+          value: { text: "Taken apart to merge into {base} as one commit", values: { base: "main" } },
+        },
+      ],
+      text: { label: "Merge commit message", body: layerList },
+      pins: {
+        head_sha: headSha(5),
+        lower_layers: digest(`#3@${headSha(3)}\n#4@${headSha(4)}`),
+        stack: "#1 onto main",
+      },
+    })
+  })
+
+  test.each([
+    ["another stack number", 2, "main"],
+    ["another trunk", 1, "release"],
+  ])("the same heads in a stack with %s give other pins", async (_name, number, trunk) => {
+    const item: DescribeCase = {
+      ...DESCRIBE_CASES.mergeStackAsOne,
+      rules: mergeRules(
+        mergeStateRule(5, inStack(number, 3)),
+        mergeStateRule(4, inStack(number, 2)),
+        mergeStateRule(3, inStack(number, 1)),
+        stackRule(number, rawFullStack(number, [3, 4, 5], {}, { base: { ref: trunk } })),
+        ...heldRules(),
+      ),
+    }
+    const before = (await describeCase(DESCRIBE_CASES.mergeStackAsOne))!.pins!
+    const after = (await describeCase(item))!.pins!
+    expect(after).toEqual({ ...before, stack: `#${number} onto ${trunk}` })
+    expect(after).not.toEqual(before)
+  })
+
+  test("a body given is shown in place of the list, after the subject", async () => {
+    const item: DescribeCase = {
+      ...DESCRIBE_CASES.mergeStackAsOne,
+      args: { ...DESCRIBE_CASES.mergeStackAsOne.args, subject: "All", body: "In one." },
+    }
+    expect((await describeCase(item))?.text?.body).toBe("All\n\nIn one.")
+  })
+
+  test("layers found again after the stack was taken apart are listed, with where they land", async () => {
+    const description = await describeCase(DESCRIBE_CASES.mergeTakenApart)
+    expect(description?.facts).toEqual([
+      method("Merge commit"),
+      { label: "Also merges", value: "#3 #4" },
+      { label: "Stack", value: { text: "Merges into {base} as one commit", values: { base: "main" } } },
+    ])
+    expect(description?.text?.body).toBe(layerList)
+    expect(description?.pins?.stack).toBe("none onto main")
+  })
+
+  test.each([
+    [
+      "a lower layer that is blocked",
+      { pr: "5", method: "merge", with_lower_layers: true },
+      mergeRules(...stackRules({ 3: { mergeStateStatus: "BLOCKED" } }), ...heldRules()),
+      "octo/hello#3 (a layer below #5) is blocked by the rules of main",
+    ],
+    [
+      "an open layer above",
+      { pr: "4", method: "merge", with_lower_layers: true },
+      mergeRules(...stackRules()),
+      "with open layers above it: #5",
+    ],
+  ])("%s is refused before anyone is asked", async (_name, args, rules, message) => {
+    const failed = await describeFailure({ ...DESCRIBE_CASES.mergeStackAsOne, args, rules })
+    expect(failed?.code).toBe("invalid_argument")
+    expect(failed?.message).toContain(message)
+  })
+
   test("with_lower_layers on a pull request with nothing below it adds no fact and no pin", async () => {
     const item: DescribeCase = {
       ...DESCRIBE_CASES.mergeCommit,
       args: { pr: "7", method: "merge", with_lower_layers: true },
+      rules: mergeRules(openPullsRule([rawOpenPull(7)])),
     }
     const description = await describeCase(item)
     expect(description?.facts).toEqual([method("Merge commit")])

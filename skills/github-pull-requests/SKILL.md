@@ -229,16 +229,15 @@ enforce; nothing is bypassed.
   allowed method is used; when several are allowed the call asks for one.
   Follow how the repository merges, and ask the user when unsure.
 - **`subject` and `body`** are the merge or squash commit's title and message
-  (not with `rebase`).
+  (not with `rebase`). What they mean for a stack is below.
 - **`head_sha`**: pass the commit whose checks you read, so new commits are not
   merged unseen.
 - A draft, a closed pull request and one with conflicts are refused; one
   already merged comes back with `changed: false`.
 - **A stacked layer** merges together with the open layers below it. Without
-  `with_lower_layers: true` such a call stops and lists them: merge from the
-  bottom one layer at a time, or pass `with_lower_layers: true` when the user
-  wants them together. `subject` and `body` apply to the named layer only;
-  GitHub gives the others their default messages.
+  `with_lower_layers: true` such a call stops and lists them; pass it when the
+  user wants them together. How they land depends on the method, see "Merging a
+  stack".
 - The call waits up to 45 seconds. `status: "pending"` means GitHub is still
   merging (read it again with `view`); `"enqueued"` means it waits in the merge
   queue.
@@ -246,6 +245,41 @@ enforce; nothing is bypassed.
   effort. The default branch, a branch another open pull request is based on
   and a branch with new commits are kept, and `branches` says why.
 - Merging closes the issues the pull request names, in other repositories too.
+
+### Merging a stack
+
+| `method` | What a stack leaves on the trunk                                  | `subject` and `body`          |
+| -------- | ----------------------------------------------------------------- | ----------------------------- |
+| `merge`  | one merge commit for the whole stack, every layer's commits in it | the one commit's              |
+| `squash` | one commit for each layer                                         | the named layer's commit only |
+| `rebase` | every commit of every layer, replayed                             | refused                       |
+
+With `merge`, name the **top** layer and pass `with_lower_layers: true`:
+
+- The tool takes the stack apart, moves each layer onto the trunk and merges
+  the top one alone; GitHub then marks the others merged. The stack is gone
+  from GitHub afterwards, so the commit's message is what keeps the layers
+  together. Give a `subject` that names what the whole stack does, since
+  GitHub's default is the top layer's title; without a `body` the message lists
+  every layer.
+- Every layer has to be ready, not only the top one: a draft, a conflict,
+  auto-merge, a missing check or review, an unresolved conversation, or a layer
+  behind the trunk stops the call before anything changes, naming the layer.
+  Read `checks` of each layer first.
+- With open layers above the named one the call is refused. Merge the whole
+  stack from its top, or the bottom layer alone, which leaves the rest stacked.
+- When GitHub refuses the merge, the bases and the stack are put back and the
+  error gives the stack's new number. Linking the layers again can start their
+  checks anew, so wait for them before another try. When it says that something could not be
+  put back, do what it names (`github_pr_edit` for a base, then
+  `github_stack_link`) before trying again. When somebody else changed the
+  layers meanwhile, nothing is put back: read each layer with `view` and tell
+  the user before going on.
+- When the call was cut off, or the error says the merge may still be running,
+  read the top layer with `view` first. If it has not merged, make the same call
+  again, **with `with_lower_layers: true`**: it finds the layers without the
+  stack. Without that argument the top layer merges alone, and the layers it
+  holds land unchecked.
 
 ## Attachments
 
