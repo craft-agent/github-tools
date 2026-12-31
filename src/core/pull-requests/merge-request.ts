@@ -1,6 +1,6 @@
 import { ToolError, isAbortError, isToolError } from "../errors"
 import { ghJson } from "../gh"
-import { readMergeState, type MergeMethod, type PullRequestRef } from "../github/pull-requests"
+import { readMergeState, type MergeMethod, type MergeState, type PullRequestRef } from "../github/pull-requests"
 import { STACK_API_VERSION } from "../github/stacks"
 import { pause } from "../poll"
 import { shortSha, type RepoName } from "../refs"
@@ -9,6 +9,8 @@ import type { ToolContext } from "../tool"
 /** GitHub's asynchronous merge endpoint: one request for every pull request, stacked or not, and the wait for its answer. */
 
 const CONFLICT_FAILURE = /http 409/i
+/** A status by which GitHub says it turned the request down. */
+const CLIENT_ERROR = /http 4\d\d/i
 const NO_REASON = "GitHub gave no reason"
 
 /** How often a pending merge request is read again, and for how long. */
@@ -62,6 +64,25 @@ export const mergeReason = (message: string | null): string => message?.trim() |
 export const mergeFailure = (label: string, message: string | null): string =>
   `GitHub could not merge ${label}: ${mergeReason(message).replace(/\.$/, "")}.`
 
+/** A failed merge request after which GitHub may still merge the pull request. */
+export class MergeUnsettledError extends ToolError {}
+
+/** Only an answer that turns a merge request down rules the merge out; a server error, a time limit or an unknown reply does not. */
+export function mayStillMerge(error: unknown): boolean {
+  if (error instanceof MergeUnsettledError || !isToolError(error)) return true
+  return error.code === "upstream_error" && !CLIENT_ERROR.test(error.message)
+}
+
+/** The pull request after a 409; while that merge may be running, a failed read of it leaves the question open. */
+async function readAfterConflict(ref: PullRequestRef, ctx: ToolContext): Promise<MergeState> {
+  try {
+    return await readMergeState(ref, ctx)
+  } catch (error) {
+    if (!isToolError(error)) throw error
+    throw new MergeUnsettledError(error.code, error.message, { cause: error })
+  }
+}
+
 const DEFAULT_TIMING: MergeTiming = { intervalMs: MERGE_POLL_INTERVAL_MS, timeoutMs: MERGE_POLL_TIMEOUT_MS }
 
 function progressOf(reply: RawMergeReply | null, fallbackUuid: string | null = null): MergeProgress {
@@ -91,31 +112,37 @@ export async function startMerge(
 
 /**
  * Sends the merge request; `null` when another request merged the pull request
- * first. GitHub answers 409 while another merge of it is pending, with that
+ * first. GitHub answers 409 only while another merge of it is pending, with that
  * request's ID in the body, which the `gh` runner does not pass on (it keeps
  * only GitHub's `errors`), so the other request cannot be followed: the pull
- * request is read instead, and the call goes on if it has merged by now.
+ * request is read instead, and the call goes on if it has merged by now. If it
+ * has not, the other merge may still land, whatever head the read shows, so
+ * the failure is a `MergeUnsettledError`. A caller that goes on to say what
+ * became of the merge passes `callerSaysOutcome`, so a refusal does not say it
+ * too.
  */
 export async function requestMerge(
   ref: PullRequestRef,
   label: string,
   body: MergeRequestBody,
   ctx: ToolContext,
+  callerSaysOutcome = false,
 ): Promise<MergeProgress | null> {
   try {
     return await startMerge(ref.repo, ref.number, body, ctx)
   } catch (error) {
     if (!isToolError(error) || error.code !== "stale" || !CONFLICT_FAILURE.test(error.message)) throw error
-    const now = await readMergeState(ref, ctx)
+    const now = await readAfterConflict(ref, ctx)
     if (now.state === "merged") return null
     if (now.head_sha.toLowerCase() !== body.sha.toLowerCase()) {
-      throw new ToolError(
+      const outcome = callerSaysOutcome ? "" : " Nothing was merged."
+      throw new MergeUnsettledError(
         "stale",
-        `${label} is at ${shortSha(now.head_sha)}, not ${shortSha(body.sha)}: new commits arrived since it was read. Nothing was merged.`,
+        `${label} is at ${shortSha(now.head_sha)}, not ${shortSha(body.sha)}: new commits arrived since it was read.${outcome}`,
         { cause: error },
       )
     }
-    throw new ToolError(
+    throw new MergeUnsettledError(
       "stale",
       `Another merge of ${label} is already running; read it again with github_pr_read view.`,
       { cause: error },

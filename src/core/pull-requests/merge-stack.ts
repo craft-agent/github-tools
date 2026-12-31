@@ -6,7 +6,16 @@ import { invalid } from "../write-support"
 
 /** What a merge takes along from below a pull request, and what GitHub could not merge. */
 
+/** What a merge takes along from below the pull request, bottom to top, and how it lands. */
+export type StackPlan = {
+  lower: MergeState[]
+  /** Set when the layers land as one merge commit: the branch they merge into, and the stack to take apart (`null` when it was taken apart before). */
+  single: { trunk: string; stack: number | null } | null
+}
+
 export const numbersOf = (numbers: readonly number[]): string => numbers.map((number) => `#${number}`).join(", ")
+
+export const layerNumbers = (layers: readonly MergeState[]): number[] => layers.map((layer) => layer.number)
 
 /** How a message names a pull request of a merge whose named one is `top`. */
 export const layerLabel = (repo: RepoName, number: number, top: number): string =>

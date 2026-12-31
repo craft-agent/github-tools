@@ -78,8 +78,8 @@ export const mergePutRule = (number: number, reply: unknown = pendingReply()): G
 })
 
 /** `PUT pulls/<n>/merge-async`, failing the way `gh api` reports `status`. */
-export const mergePutFailureRule = (number: number, status: string): GhRule =>
-  stackFailureRule(putMatch(number), status)
+export const mergePutFailureRule = (number: number, status: string, reason?: string): GhRule =>
+  stackFailureRule(putMatch(number), status, reason === undefined ? {} : mergeReply("failed", { message: reason }))
 
 /** `GET pulls/<n>/merge-async/<uuid>`, answered with `reply`; `times` limits how many reads it answers. */
 export const mergePollRule = (number: number, reply: unknown, times?: number): GhRule => ({
