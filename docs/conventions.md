@@ -852,6 +852,20 @@ changes a rule above, it says so. The discussion behind the rules is on
 - **Only a whole stack lands as one.** With an open layer above the one named,
   the call is refused: taking the stack apart would take that layer out of it
   too.
+- **A stack can land layer by layer instead**, with `stack_commits:
+"per_layer"`: one merge commit for each pull request, each layer rebased onto
+  the merge of the one below, so the history stays a line of them. GitHub
+  rebases the layers above only after a merge of its own, and their checks
+  then start anew, which can take longer than a call may. So a call merges one
+  layer, waits for GitHub to rebase the next and names it with its new head
+  commit (`next`); the caller waits for the checks and calls again.
+- **A merge commit needs the merge below it in the branch.** When a lower layer
+  merged before, a layer that does not hold that merge yet is refused, however
+  the stack lands: merged as it was, its branch would cross that merge in the
+  history.
+- **The layer that merges is the one the call names.** A call for a layer with
+  open ones below it is refused, naming the lowest, rather than taken as a
+  name for the stack: a host may show the person nothing but the arguments.
 
 ### Targets
 
@@ -924,8 +938,10 @@ nothing is sent` as its only fact and no text.
     `Branch` (`Deleted after merge`) (merge), `Layers` (a stack's pull
     requests by their real titles, bottom to top), `Stack` (`New stack` or
     `Extends a stack of N`; on a merge, `Taken apart to merge into main as one
-commit`, or `Merges into main as one commit` for one taken apart before)
-    and `Stays` (stack link and unlink). A review's text is its body followed
+commit`, `Merges into main as one commit` for one taken apart before, or `One
+merge commit per layer; the rest are rebased onto main`) and `Stays`
+    (stack link and unlink; on a merge layer by layer, the layers that stay
+    open). A review's text is its body followed
     by each line comment under its `path:line`. The text of a merge is the
     message its commit gets, with the list of layers the tool writes when a
     stack merges as one and no `body` is given. A call that is refused before
