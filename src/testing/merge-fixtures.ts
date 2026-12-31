@@ -1,4 +1,4 @@
-import type { MergeMethod } from "../core/github/pull-requests"
+import type { MergeMethod, MergeState } from "../core/github/pull-requests"
 import type { FakeGh, GhRule } from "./fake-gh"
 import { gqlReply } from "./gql"
 import { headRef, stackFailureRule, STACK_BASE } from "./stack-fixtures"
@@ -17,6 +17,7 @@ export const mergeSha = (number: number): string => String(number).padStart(40, 
 /** A pull request as the merge state query replies with it: open, into `main` from `feature-<number>`, in no stack. */
 export const rawMergeState = (number: number, extra: Extra = {}) => ({
   number,
+  title: `Pull request ${number}`,
   state: "OPEN",
   isDraft: false,
   mergeable: "MERGEABLE",
@@ -26,6 +27,7 @@ export const rawMergeState = (number: number, extra: Extra = {}) => ({
   baseRefName: STACK_BASE,
   isCrossRepository: false,
   mergeCommit: null,
+  autoMergeRequest: null,
   stack: null,
   stackEntry: null,
   ...extra,
@@ -89,6 +91,89 @@ export const mergePollRule = (number: number, reply: unknown, times?: number): G
 /** `GET pulls/<n>/merge-async/<uuid>`, failing the way `gh api` reports `status`. */
 export const mergePollFailureRule = (number: number, status: string): GhRule =>
   stackFailureRule(pollMatch(number), status)
+
+/** The merge state the tools make of `rawMergeState(number)`, based on `base`. */
+export const mergeStateOf = (
+  number: number,
+  base: string = STACK_BASE,
+  extra: Partial<MergeState> = {},
+): MergeState => ({
+  number,
+  title: `Pull request ${number}`,
+  state: "open",
+  draft: false,
+  mergeable: "mergeable",
+  merge_state: "clean",
+  head: headRef(number),
+  head_sha: headSha(number),
+  base,
+  cross_repository: false,
+  merge_commit: null,
+  auto_merge: false,
+  stack: null,
+  ...extra,
+})
+
+/** An open pull request as the list of them replies with it: into `base` from `feature-<number>`, at its head. */
+export const rawOpenPull = (number: number, base: string = STACK_BASE, extra: Extra = {}) => ({
+  number,
+  headRefName: headRef(number),
+  headRefOid: headSha(number),
+  baseRefName: base,
+  isCrossRepository: false,
+  ...extra,
+})
+
+const pageReply = (nodes: unknown[], next: string | null) => ({
+  pageInfo: { hasNextPage: next !== null, endCursor: next },
+  nodes,
+})
+
+/** One page of the open pull requests: the one after the cursor `after`, leading to the cursor `next`. */
+export const openPullsRule = (
+  pulls: unknown[],
+  { after = null, next = null }: { after?: string | null; next?: string | null } = {},
+): GhRule => ({
+  match: `pullRequests\\(states:OPEN[\\s\\S]*after=${after}$`,
+  stdout: gqlReply({ repository: { pullRequests: pageReply(pulls, next) } }),
+})
+
+/** One page of the commits of pull request `number`, oldest first. */
+export const pullCommitsRule = (
+  number: number,
+  oids: readonly string[],
+  { after = null, next = null }: { after?: string | null; next?: string | null } = {},
+): GhRule => ({
+  match: `nodes\\{commit\\{oid\\}\\}[\\s\\S]*-F n=${number} -[fF] after=${after}$`,
+  stdout: gqlReply({
+    repository: {
+      pullRequest: {
+        commits: pageReply(
+          oids.map((oid) => ({ commit: { oid } })),
+          next,
+        ),
+      },
+    },
+  }),
+})
+
+const compareMatch = (sha: string, head: string): string => `compare/${sha}\\.\\.\\.${head} --jq`
+
+/** `GET compare/<sha>...<head>`: `head` lacks `behindBy` commits of `sha`. */
+export const compareRule = (sha: string, head: string, behindBy: number): GhRule => ({
+  match: compareMatch(sha, head),
+  stdout: JSON.stringify({ behind_by: behindBy }),
+})
+
+/** `GET compare/<sha>...<head>`, failing the way `gh api` reports `status`. */
+export const compareFailureRule = (sha: string, head: string, status: string): GhRule =>
+  stackFailureRule(compareMatch(sha, head), status)
+
+/** `PATCH pulls/<number>`, which moves its base; `failure` is the status it fails with. */
+export const baseRule = (number: number, failure?: string): GhRule => {
+  const match = `-X PATCH repos/octo/hello/pulls/${number} --input`
+  return failure === undefined ? { match } : stackFailureRule(match, failure)
+}
 
 /** The merge requests that went out, with the body each sent. */
 export function mergePuts(installed: FakeGh): { path: string; body: Record<string, unknown> }[] {

@@ -46,6 +46,27 @@ export async function branchHead(repo: RepoName, branch: string, ctx: RefContext
   return sha
 }
 
+/**
+ * Whether the history of the commit `head` holds the commit `sha`. Commits
+ * GitHub cannot compare, unrelated or unknown ones, count as not held.
+ */
+export async function holdsCommit(repo: RepoName, sha: string, head: string, ctx: RefContext): Promise<boolean> {
+  if (sha.toLowerCase() === head.toLowerCase()) return true
+  let reply: { behind_by?: number | null } | null
+  try {
+    // The whole comparison lists commits and files; only the one number is needed.
+    reply = await ghJson(["api", `repos/${repo.full}/compare/${sha}...${head}`, "--jq", "{behind_by}"], ctx)
+  } catch (error) {
+    if (isToolError(error) && error.code === "not_found") return false
+    throw error
+  }
+  const behind = reply?.behind_by
+  if (typeof behind !== "number") {
+    throw new ToolError("upstream_error", `GitHub did not say whether ${head} of ${repo.full} holds commit ${sha}.`)
+  }
+  return behind === 0
+}
+
 type GitObjectReply = { object?: { sha?: string; type?: string } }
 
 /**
