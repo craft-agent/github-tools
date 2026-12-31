@@ -3,7 +3,7 @@
  * The fake `gh`: answers from rules.json next to this file and logs every call.
  * A plain Node script, so it runs wherever the tests do.
  */
-import { appendFileSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import { appendFileSync, existsSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -28,8 +28,12 @@ for (const [index, arg] of args.entries()) {
 }
 
 const { rules, version } = JSON.parse(readFileSync(join(dir, "rules.json"), "utf8"))
-const usedFile = join(dir, "used.json")
-const used = existsSync(usedFile) ? JSON.parse(readFileSync(usedFile, "utf8")) : []
+// One line per answer, appended: calls running at the same time never lose each other's count.
+const usedFile = join(dir, "used.log")
+const used = []
+for (const line of existsSync(usedFile) ? readFileSync(usedFile, "utf8").split("\n").filter(Boolean) : []) {
+  used[line] = (used[line] ?? 0) + 1
+}
 
 function reply({ stdout = "", stderr = "", code = 0 }) {
   process.stdout.write(stdout)
@@ -42,11 +46,7 @@ const index = rules.findIndex(
 )
 
 if (index >= 0) {
-  used[index] = (used[index] ?? 0) + 1
-  // Written aside and renamed, so a call running at the same time never reads half a file.
-  const pending = `${usedFile}.${process.pid}`
-  writeFileSync(pending, JSON.stringify(used))
-  renameSync(pending, usedFile)
+  appendFileSync(usedFile, `${index}\n`)
   if (rules[index].delayMs) await new Promise((resolve) => setTimeout(resolve, rules[index].delayMs))
   if (rules[index].killSelf) process.kill(process.pid, rules[index].killSelf)
   reply(rules[index])
