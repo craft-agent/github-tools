@@ -56,7 +56,7 @@ An issue is **in use** when its `view` shows any of these:
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | requirements, acceptance or scope, on an issue not in use             | the body only; a reason they now rest on goes in `## Research` or `## Details` |
 | the same, on an issue in use                                          | the body, then a comment                                                       |
-| open decisions settled so that the work can start                     | the body, then one comment that lists each decision and its reason             |
+| open decisions settled at a unit's kickoff                            | the body, then one comment that lists each decision and its reason             |
 | a parent's `## Details` or `## Acceptance`                            | the body only; the units it changes follow the rows above                      |
 | a parent's `## Plan`, when units were added, dropped, split or merged | the body, then one comment that names them                                     |
 | a typo, a clearer wording, a box ticked, a pull request number added  | the body only                                                                  |

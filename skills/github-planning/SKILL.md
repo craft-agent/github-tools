@@ -19,7 +19,7 @@ failure means are in the skills `github-issues` and `github-projects`: read
 them before the first call. Some hosts show a tool or a skill under a longer
 name (a server or plugin prefix before it).
 
-Planning stops where the work starts. Starting a unit, opening its pull
+Planning stops where the work starts. Kicking a unit off, opening its pull
 requests, moving its Status as it advances and closing it when it is done are
 the `github-delivery` skill's.
 
@@ -254,7 +254,8 @@ upper `## Plan`, and its own sub-issues are named in its own.
 A sub-issue, or an issue with no parent.
 
 - `## Purpose`: the single goal, in one or two lines.
-- `## Requirements`: what must hold, as bullets.
+- `## Requirements`: what must hold, as bullets. What you chose yourself and
+  the user has not seen is no requirement yet: it is an open decision.
 - `## Research` (when there is any): the facts the requirements rest on, each
   with its source. Copy in what the unit relies on from the parent's
   research, so the unit reads on its own after the parent closes.
@@ -262,9 +263,10 @@ A sub-issue, or an issue with no parent.
   each saying what it delivers. Every line is a pull request: what a person
   does once it is merged is a step of its own. This list, not a set of
   issues, is how a unit splits, so changing the split is a text edit.
-- `## Open decisions`: what must be settled before the unit starts. They are
-  left open at planning on purpose: a later unit's boundaries depend on how
-  the earlier ones turn out. Leave the section out when nothing is open.
+- `## Open decisions`: what must be settled before the unit starts, each with
+  the way you would go. They are left open at planning on purpose: a later
+  unit's boundaries depend on how the earlier ones turn out. Leave the section
+  out when nothing is open.
 - `## Acceptance`: the checks that say it is done, as `- [ ]`.
 
 ### A step outside the repository
@@ -355,6 +357,17 @@ Draft     Offer scheduled exports                      not decided
 Left out  Exports of suspended accounts, a progress bar for large accounts
 ```
 
+**A choice that lasts is a question of its own, above the tree**: one that
+somebody has to live with after the work is done, such as a patch of software
+that others maintain, a new dependency or service, stored data or an interface
+that others rely on, a running cost, or anything that cannot be taken back.
+Say what it takes to keep, what the way that does without it gives, and which
+you would take. As a word in a unit's line or in what is left out, it is
+agreed to unseen. What the user has already chosen, in the request or since,
+is not asked again: say in a line what it takes to keep. A choice is written
+down as theirs, with its reason, in the parent's `## Details` or in the body
+of an issue that has no parent.
+
 The tree is what the user agrees to. Show a body with it when the body holds
 a choice the user should see, or when asked. Say which choices you made
 without asking (a kind, a milestone, a split), so they can be changed before
@@ -363,6 +376,11 @@ not cover, so that leaving it out is the user's choice; leave the line out
 when the walk found nothing. What the user pulls in becomes a unit or a step
 before filing, and what stays out is said in the parent's `## Details`, or in
 the body of an issue that has no parent.
+
+Say under the tree what comes next: the plan is filed, and then its first unit
+has its kickoff (`github-delivery`), where the user sees what it will change
+before it is built. A plan whose only unit can start at once is shown together
+with its kickoff, so that one answer covers both.
 
 ### 3. File in order
 
@@ -397,7 +415,8 @@ before filing the rest there.
 
 Then report the plan as links, what failed and how it was fixed, the choices
 made without asking, the outside steps someone has to start now, and anything
-only the web UI can do.
+only the web UI can do. End with the kickoff of the first unit that can start,
+or with what it waits for; one that came with the plan is not shown again.
 
 ### When tools are missing
 
@@ -450,9 +469,12 @@ and how units are split, merged and moved between tiers.
   repeats them, the parent's `## Plan` aside.
 - Every body you wrote has its form, in the repository's own words, with no
   empty section and no secret.
-- The user agreed before the first write.
+- The user agreed before the first write, and a choice that lasts was put to
+  them as a question of its own, with the way that does without it, unless
+  they had made it already.
 - After filing, the parent, the blocked units and the board, where there is
   one, were read back and match the plan.
 - After a change, each open body says what is true now, and no decision sits
   in a comment alone. An issue in use has one comment that says what changed
-  and why, with the replaced lines quoted; an issue not in use has none.
+  and why, with the replaced lines quoted; an issue not in use has none, that
+  of its kickoff aside.

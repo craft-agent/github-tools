@@ -155,7 +155,9 @@ yet.
 how to plan with the issue and board tools: when work is one issue or a parent
 issue with sub-issues, how to size a sub-issue, how steps outside the
 repository (an approval, a vendor's answer) enter the plan, each as an issue
-of one action, the form of each body, the order to file in, what a later
+of one action, the form of each body, how the plan is shown (a choice that
+somebody has to live with afterwards, such as a patch of software that others
+maintain, as a question of its own), the order to file in, what a later
 change rewrites in a body, when it takes a comment and how an issue that
 holds too much is cut smaller. It is shown as `github-tools:github-planning`
 in Claude Code and `github-tools:planning` in Hermes. It is linked to the
@@ -166,8 +168,9 @@ the board tools are off.
 
 [`github-delivery`](../skills/github-delivery/SKILL.md) adds no tool either.
 It says how planned work is carried to done with the issue, board and pull
-request tools: how a unit is started (its open decisions settled, its outline
-turned into a checklist of pull requests), which pull request closes it, what
+request tools, one unit at a time: how a unit is kicked off (one message shows
+the user what it will change and what is theirs to choose, and it is built
+only once they have answered), which of its pull requests closes it, what
 is written once it has landed, how a step outside the repository is closed
 with its evidence on a person's word, when a parent issue closes, and how a
 later session finds where the work stands from GitHub alone. Branches,

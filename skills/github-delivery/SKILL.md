@@ -1,13 +1,14 @@
 ---
 name: github-delivery
-description: "Use when work already planned as GitHub issues is started, carried on or finished: start an issue (blockers checked, open decisions settled, its outline turned into a checklist of pull requests, Status In Progress), tie its pull requests to it (which one closes it, the outline ticked as each opens), record a decision or a discovery made while building, close it out once it has landed (acceptance ticked, a landing comment, Status Done, what it unblocked), close a step outside the repository (an approval, a vendor's answer) with its evidence when a person says it happened, close a parent issue after its last sub-issue, and pick the work up in a later session (what is open, where it stopped, what can start next). How each tool is called is in github-issues, github-projects and github-pull-requests. Not for shaping, filing or changing a plan (github-planning), a pull request with no issue behind it, how a pull request's text is written, merging, or one field or state changed with none of the above behind it."
+description: "Use when work already planned as GitHub issues is started, carried on or finished: kick an issue off (blockers checked, the user shown what it will change and what is theirs to choose before anything is built, its outline made a checklist, Status In Progress), tie its pull requests to it (which one closes it, the outline ticked as each opens), record a decision or discovery made while building, close it out once it has landed (acceptance ticked, a landing comment, Status Done, what it unblocked), close a step outside the repository (an approval, a vendor's answer) with its evidence on a person's word, close a parent after its last sub-issue, and pick the work up in a later session (what is open, where it stopped, what comes next). How each tool is called is in github-issues, github-projects and github-pull-requests. Not for shaping, filing or changing a plan (github-planning), a pull request with no issue behind it or its text, merging, or one field or state changed with none of the above behind it."
 metadata:
   toolset: issues
 ---
 
 # Delivering planned work on GitHub
 
-A plan on GitHub is carried out one issue at a time. This skill says what is
+A plan on GitHub is carried out one issue at a time, and the user sees what
+each will be before it is built. This skill says how that goes, and what is
 written on GitHub from the moment an issue's work starts until its parent
 closes, so that the issues show how far the work is at any moment, and a
 person or a later session can go on from GitHub alone, without the
@@ -43,10 +44,10 @@ Three things are not this skill's, whatever the host:
 
 The writes here are routine once the user has asked for planned work to be
 carried on: a body made final, a line ticked, a Status, a comment after a
-landing. Four things take the user's word each time: an open decision, a
+landing. Four things take the user's word each time: the kickoff of a unit, a
 merge, the closing of a step, and a change to the plan. An answer that hands
-such a choice back to you is their yes to what you proposed and to nothing
-wider: say in your report that the choice was yours.
+a choice back to you is their yes to what you proposed: say in your report
+that the choice was yours.
 
 ## What carries what
 
@@ -86,12 +87,18 @@ closed blocker to see. With `dependencies_error` set the blockers could not
 be read, which is not the same as none: nothing starts, goes on or moves to
 Todo on that.
 
-## Starting a unit
+## Kicking off a unit
 
-A unit is planned with its outline as prose and, often, with
-`## Open decisions`, left open on purpose until the units before it have
-shown how they turned out. Code written from such a body is written from a
-guess, so starting a unit first makes its body final.
+A plan shows titles and an order. What a unit changes, and what it leaves to
+choose, shows only once somebody has looked at the code for it, and only the
+user can say whether that is what they meant. So a unit begins with its
+**kickoff**: you look, you show them in one message what you are about to
+build and what is theirs to choose, and you build once they have answered.
+
+Units take their turn one at a time. When a plan has just been filed, go on to
+the kickoff of its first unit in the same turn. The next one has its kickoff
+once the one before it has landed and the user wants to go on. Several that
+the user asks for at once share one message.
 
 1. **Read it**: `github_issue_read` with `method: "view"` on the unit, and on
    its parent when it has one. When the unit cannot start yet, say which
@@ -99,36 +106,99 @@ guess, so starting a unit first makes its body final.
    checklist has been started: go on from where it stands (see "Picking the
    work up later").
 2. **Find out how to build it here**: the code it touches, what it can reuse,
-   what its dependencies allow.
+   what its dependencies allow, and what it changes outside this repository.
+   Trying out in a scratch folder whether something works is part of looking;
+   building the unit there is not.
 3. **Check that the body still fits.** What landed before it, and what you
-   just found, may have changed what the unit holds. A part that can be used
-   alone, or that waits for something the rest does not, is cut off first as
-   a unit of its own (`github-planning`, "Changing a plan"). Where the outline
-   and the requirements do not match (a line that no requirement asks for, a
-   requirement that no line builds), what was meant is one more decision for
-   the next step. A start drops no planned work: work leaves a unit only as a
-   cut the user agreed to.
-4. **Settle every open decision with the user.** Say what you found and what
-   you would pick; the decision is theirs even where the research points one
-   way.
-5. **Rewrite the body once**, with `github_issue_edit`: each decision folded
-   into `## Requirements` and `## Acceptance` in place, so that a line it
-   makes untrue is reworded and not left beside a new one; the facts the
-   requirements now rest on added to `## Research` with their sources;
-   `## Open decisions` removed; and the outline turned into a checklist. It
-   has one `- [ ]` line per pull request, in the order they will open, each
-   saying what it delivers; the planned lines are where it starts, not what
-   it has to keep.
-6. **Comment once when a decision was settled with the user**: each decision
-   with its reason, as a list, never a comment per decision (its form is in
-   `github-planning`, "Changing a plan"). A start that settled nothing takes
-   no comment, whatever it did to the outline: the checklist says that the
-   unit started.
+   just found, may have changed what the unit holds. Two things are then one
+   more choice for the next step: a part that can be used alone, or that waits
+   for something the rest does not, and so belongs in a unit of its own
+   (`github-planning`, "Changing a plan"); and an outline that does not match
+   the requirements (a line that no requirement asks for, a requirement that
+   no line builds). A start drops no planned work: work leaves a unit only as
+   a cut the user agreed to.
+4. **Show the kickoff, and wait for the answer.** One message that takes a
+   minute to read, in terms of what the user gets and not of the code:
+   - what they will have, where that changes something (this repository,
+     another one, a running server, software that others maintain), and how far
+     their answer carries it: as a rule to the open pull request;
+   - **what is theirs to choose**: every open decision, what the step before
+     turned up, and every choice that lasts (below). For each, what the
+     options give and cost, and the one you would take. The choice is theirs
+     even where the research points one way. With nothing to choose, say so;
+   - what you settled yourself, in a line each.
+
+   ```text
+   #14 Attach files to the export
+
+   The ZIP file of an export will hold every file of a note, and the note
+   links to it. One pull request here, and nothing outside this repository.
+
+   Yours to choose
+   1. A file that is gone from storage: skip it and list it in the ZIP file
+      (my pick: one lost file should not cost a 20 GB export), or stop.
+
+   Settled by me: files keep their names.
+
+   With your answer I build it and open the pull request.
+   ```
+
+   Until the answer is there, nothing of the unit exists: no branch, no code,
+   no work given to another agent, nothing written on its issue.
+
+   An answer that cuts the unit or turns it down changes the plan first
+   (`github-planning`, "Changing a plan"), and the comment on that change is
+   the kickoff's too. Go on with the unit that is then left to build, once its
+   blockers allow.
+
+5. **Rewrite the body once**, with `github_issue_edit`: each choice, and what
+   you settled where it says what must hold, folded into `## Requirements` and
+   `## Acceptance` in place, so that a line it makes untrue is reworded and
+   not left beside a new one; the facts the requirements now rest on added to
+   `## Research` with their sources; `## Open decisions` removed; and the
+   outline turned into a checklist. It has one `- [ ]` line per pull request,
+   in the order they will open, each saying what it delivers; the planned
+   lines are where it starts, not what it has to keep.
+6. **Comment once**, as a list (its form is in `github-planning`, "Changing a
+   plan"): each choice that was theirs, also one they left to you, with its
+   reason; what you settled, on an issue already in use; and what you found on
+   the way that the body has no room for. With none of these there is no
+   comment, whatever became of the outline: the checklist says that the unit
+   started.
 7. **Set Status to In Progress** with `github_project_item_edit`: on the
    unit's item when it is on a board, and on its parent's item when that one
    reads Todo. The parent's may be the only one of the two on the board, and
    `item_list` shows what it reads. Assign the unit only to someone the user
    names: an assignment notifies.
+
+**A choice that lasts** is one that somebody has to live with after the unit
+is done: a patch of software that others maintain, a new dependency or
+service, stored data or an interface that others rely on, a running cost,
+anything that cannot be taken back. It comes first in the kickoff, with what
+it takes to keep and with the way that does without it. Where the body takes a
+side and neither it nor the parent says that the user chose it, ask all the
+same: they may never have read that line. What they did choose is shown as a
+fact, with its cost.
+
+**One answer is enough.** Whatever the user says to go on is their go-ahead,
+also when it answers only some of the choices: the rest goes as you proposed.
+Build then, up to the open pull request, and do not ask whether you may start
+or open it. What they have just seen is not shown again either: a plan of one
+unit that came with these things, or an issue you went through together, had
+its kickoff.
+
+**Work left to you as a whole** ("do them all", "I leave the rest to you") goes
+from unit to unit without a kickoff. Before the first of them, put every
+choice that lasts and is still open into one message and wait for the answer;
+decide the others yourself and name them in the report of each unit. Where
+nobody is there to answer, as in a scheduled run or a job from another agent,
+the job is the go-ahead for what it names, but for no choice that lasts and is
+still open: a unit that cannot meet its acceptance without that choice stays
+unstarted, and the report says what it needs.
+
+In a list of work you keep, and in what you leave for a later session, a unit
+that had no kickoff yet is one line, its number and title. Its steps are known
+only afterwards.
 
 The outline shows where a unit stands: prose before it starts, a checklist
 after. Never write a status line into a body.
@@ -167,6 +237,9 @@ stacks, the chain stays the same without it.
   comment.
 - **No issue stands for a pull request.** What it delivers is said in its own
   body, and it stays off the board: the unit or its parent is the item there.
+- **Two units never share a chain**, and a blocked one is not built ahead on
+  its blocker's branch: each lands by itself, so that the user can take one
+  and turn down the other.
 - **A parent has no branch**, and no pull request closes it (see "Closing a
   parent").
 
@@ -208,8 +281,12 @@ takes.
   pull request is open and every one of its pull requests is out of draft,
   reviewed as the repository asks and passing its checks (`github_pr_read`:
   `view` for the draft state and the reviews, `checks` for the checks). Tell
-  the user then, and which pull requests it takes, bottom to top. Merge only
-  when the user asks, and as they ask.
+  the user then, and which pull requests it takes, bottom to top. Where more
+  has to follow before it works (a restart, a deployment, a change in another
+  repository or in software that others maintain), say so in the same message,
+  and who does it: what the plan gives to a person stays theirs, a unit of its
+  own has its kickoff, and the rest goes ahead on the same answer because you
+  named it. Merge only when the user asks, and as they ask.
 - **How it is merged is not decided here.** The method and the message follow
   the repository's habit and the host's conventions; `github-pull-requests`
   ("Merging") says what a merge does with the layers of a stack.
@@ -265,7 +342,7 @@ another issue.
    `blocking`. For each one that can start now, move its item on a board from
    Waiting to Todo, which the board does not do, and tell the user which
    issues can start. A step among them has to be started by a person: say
-   who.
+   who. When the user wants to go on, the next unit has its kickoff.
 
 ## A step outside the repository
 
@@ -353,9 +430,10 @@ memory or a file of notes.
    - A ticked line whose pull request was closed unmerged is a question for
      the user before anything is built on it.
 4. **What comes next.** A started unit that still has work to build goes on
-   before a new one starts. When several units can start, ask the user which
-   comes first. A step that can start is a person's to start: name it to the
-   user, one with a lead time first.
+   before a new one starts. When several units can start, show the kickoff of
+   the one that most of the plan waits for and name the others: the user can
+   turn to another. A step that can start is a person's to start: name it to
+   the user, one with a lead time first.
 5. **What is waited on.** Name each open step with its assignee, who its
    `**Waiting on**:` line names, the day it is needed by and whether that day
    has passed. The user decides who is asked again: a mention notifies, so
@@ -387,6 +465,8 @@ memory or a file of notes.
 
 ## Before you finish
 
+- The user saw the unit's kickoff and answered it, or left the work to you,
+  before anything of the unit existed; no choice that lasts went by unseen.
 - The unit's body was final before its first pull request was built: a
   checklist outline, no open decision, and In Progress where it is on a
   board.
