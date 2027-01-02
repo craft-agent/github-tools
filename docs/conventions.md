@@ -998,6 +998,15 @@ jobs only`, `One job` or `All jobs`), `Job` and `Debug logging`
   uses the board tools and the pull request tools, from `projects` and
   `pull_requests`, both on by default, and its body says what to skip when
   either is missing.
+- **`github-pull-request-craft` is linked to `pull_requests`**, beside
+  `github-pull-requests`, the guide to the tools. How a tool is called changes
+  with the package, and how a pull request is written changes with the
+  repository, so each is said in one of the two and the other names it. Its
+  sections, lengths, branch names and way of merging a stack are defaults that
+  give way to the repository's rules and habits.
+- **A skill tells a person what a call will do in sentences**, never by an
+  argument's name or value: the person agrees to a result, and may not know
+  the tool.
 
 ### The `gh` runner
 
