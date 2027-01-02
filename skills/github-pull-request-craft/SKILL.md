@@ -312,6 +312,19 @@ open conversations.
 - **A review comment** is answered by a change or by a reason. Ask the user
   before replying in their name.
 
+## Handing over the landing
+
+When the pull request that completes a stack's goal is open, or when the user
+asks how something should land, hand over a landing: how it lands, what it
+takes, and its title and message written out in full. Read
+[references/landing.md](references/landing.md) first, and again when the user
+says to merge.
+
+Say how it lands **in sentences about the result**, such as "I will merge the
+three pull requests together, as one merge commit on `main`", or "I will merge
+them one at a time, and rebase the next onto `main` after each". Never show
+the name or the value of a tool's argument: the user decides about a result.
+
 ## When tools are missing or writes are held back
 
 - **No stack tools, or a repository without native stacks**: the chain of pull
@@ -334,4 +347,6 @@ open conversations.
 - Every link is true, and only a pull request that finishes an issue closes
   it.
 - No label, person, milestone or file was added on a guess.
+- A finished stack was handed over with its title and message written out, and
+  with how it lands said in sentences.
 - Nothing was merged unasked.
