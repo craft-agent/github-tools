@@ -1,6 +1,6 @@
 ---
 name: github-pull-requests
-description: "Use when reading or changing GitHub pull requests or native stacks through the github_pr_* and github_stack_* tools: view or list pull requests, read their checks (waiting for CI, failed job logs) or diff, find the pull requests that brought in a commit and the issues they closed, gather the issues and pull requests a branch should link, open a pull request from a pushed branch, edit its title, body, base, labels, assignees, reviewers, milestone or closing issues, comment, post a review, mark it ready or draft, close, reopen or merge it, attach images or videos, and read, link or unlink a stack of pull requests. Covers references, exact commits (head_sha), waiting, closing issues, stacked merges, partial failures and error codes. Not for pushing branches or making commits, issues themselves, or project boards."
+description: "Use when reading or changing GitHub pull requests or native stacks through the github_pr_* and github_stack_* tools: view or list pull requests, read their checks (waiting for CI, failed job logs) or diff, find the pull requests that brought in a commit and the issues they closed, gather the issues and pull requests a branch should link, open a pull request from a pushed branch, edit its title, body, base, labels, assignees, reviewers, milestone or closing issues, comment, post a review, mark it ready or draft, close, reopen or merge it, attach images or videos, and read, link or unlink a stack of pull requests. Covers references, exact commits (head_sha), waiting, closing issues, stacked merges, partial failures and error codes. Not for how to write a pull request, when to split it into a stack or how to hand over its landing (github-pull-request-craft), pushing branches or making commits, issues themselves, or project boards."
 metadata:
   toolset: pull_requests
 ---
@@ -41,6 +41,10 @@ request, commit, merge method, stack layers or attachments.
 These tools never push and never commit. Push the branch first, with the git
 tools or `git push`, and keep the commit it pushed: that is the `head_sha` the
 pull request tools check against.
+
+This skill is the guide to the tools. What to write in a pull request, when
+work becomes a stack and how its landing is told to the user are in
+`github-pull-request-craft`.
 
 ## Naming a pull request
 
@@ -152,10 +156,8 @@ and optionally `labels`, `assignees`, `reviewers`, `milestone`, `closes`,
   request for the same head and base (then change that one with
   `github_pr_edit`), an unknown milestone, a board or field value that does not
   fit.
-- **Labels, assignees and reviewers.** Follow the repository: list recent merged
-  pull requests (`list`, `state: "merged"`) to see which labels its pull
-  requests carry, and use the same. Request reviewers only when the user asks;
-  a request notifies people.
+- **Labels, assignees and reviewers** must exist, and a review request notifies
+  people. Which ones to set is in `github-pull-request-craft`.
 - **`project`** puts the pull request on a board (number, `owner/N`, URL or
   title, found as the board tools find one); it starts as Todo unless `fields`
   says otherwise. Later changes to the board item belong to the board tools.
@@ -255,9 +257,9 @@ enforce; nothing is bypassed.
 | `squash`                                | one commit for each layer                                         | the named layer's commit only |
 | `rebase`                                | every commit of every layer, replayed                             | refused                       |
 
-Follow how the repository's history looks. When it does not tell, use one merge
-commit for a stack that serves one goal, and ask the user before going layer by
-layer: it takes one approval and one run of the checks for each layer.
+Which one to use, and how to tell the user about it, is in
+`github-pull-request-craft` ("Handing over the landing"). Going layer by layer
+takes one approval and one run of the checks for each layer.
 
 **One merge commit for the stack.** Name the **top** layer with `method: "merge"`
 and `with_lower_layers: true`:
