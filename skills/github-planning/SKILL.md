@@ -19,7 +19,7 @@ failure means are in the skills `github-issues` and `github-projects`: read
 them before the first call. Some hosts show a tool or a skill under a longer
 name (a server or plugin prefix before it).
 
-Planning stops where the work starts. Starting a unit, opening its pull
+Planning stops where the work starts. Kicking a unit off, opening its pull
 requests, moving its Status as it advances and closing it when it is done are
 the `github-delivery` skill's.
 
@@ -364,6 +364,11 @@ when the walk found nothing. What the user pulls in becomes a unit or a step
 before filing, and what stays out is said in the parent's `## Details`, or in
 the body of an issue that has no parent.
 
+Say under the tree what comes next: the plan is filed, and then its first unit
+has its kickoff (`github-delivery`), where the user sees what it will change
+before it is built. A plan whose only unit can start at once is shown together
+with its kickoff, so that one answer covers both.
+
 ### 3. File in order
 
 1. **The parent**: `github_issue_create` with its body, `kind`, `milestone`,
@@ -397,7 +402,8 @@ before filing the rest there.
 
 Then report the plan as links, what failed and how it was fixed, the choices
 made without asking, the outside steps someone has to start now, and anything
-only the web UI can do.
+only the web UI can do. End with the kickoff of the first unit that can start,
+or with what it waits for; one that came with the plan is not shown again.
 
 ### When tools are missing
 
@@ -455,4 +461,5 @@ and how units are split, merged and moved between tiers.
   one, were read back and match the plan.
 - After a change, each open body says what is true now, and no decision sits
   in a comment alone. An issue in use has one comment that says what changed
-  and why, with the replaced lines quoted; an issue not in use has none.
+  and why, with the replaced lines quoted; an issue not in use has none, that
+  of its kickoff aside.

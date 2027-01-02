@@ -166,8 +166,9 @@ the board tools are off.
 
 [`github-delivery`](../skills/github-delivery/SKILL.md) adds no tool either.
 It says how planned work is carried to done with the issue, board and pull
-request tools: how a unit is started (its open decisions settled, its outline
-turned into a checklist of pull requests), which pull request closes it, what
+request tools, one unit at a time: how a unit is kicked off (one message shows
+the user what it will change and what is theirs to choose, and it is built
+only once they have answered), which of its pull requests closes it, what
 is written once it has landed, how a step outside the repository is closed
 with its evidence on a person's word, when a parent issue closes, and how a
 later session finds where the work stands from GitHub alone. Branches,
