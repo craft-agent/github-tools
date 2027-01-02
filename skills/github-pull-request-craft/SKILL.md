@@ -144,6 +144,10 @@ does not.
 A split the user has not agreed to yet is proposed once, before any branch is
 made: the commits of each layer, its branch name, and why it stands alone.
 
+When it is a stack, read [references/stacking.md](references/stacking.md)
+before cutting it, adding to it or writing its texts: where to cut, how the
+branches are named, and what each layer says.
+
 ## Linking issues and pull requests
 
 Link what the work really touches, and nothing else. A link is never made up.
