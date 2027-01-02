@@ -174,11 +174,27 @@ only once they have answered), which of its pull requests closes it, what
 is written once it has landed, how a step outside the repository is closed
 with its evidence on a person's word, when a parent issue closes, and how a
 later session finds where the work stands from GitHub alone. Branches,
-commits, pushes, a pull request's text and the merge stay with the host: the
-skill names no tool outside this package and merges nothing. It is shown as
-`github-tools:github-delivery` in Claude Code and `github-tools:delivery` in
-Hermes. It is linked to the `issues` toolset, which it cannot work without,
-and says what to skip when the board or the pull request tools are off.
+commits and pushes stay with the host, and a pull request's text with
+`github-pull-request-craft`: the skill names no tool outside this package and
+merges nothing. It is shown as `github-tools:github-delivery` in Claude Code
+and `github-tools:delivery` in Hermes. It is linked to the `issues` toolset,
+which it cannot work without, and says what to skip when the board or the pull
+request tools are off.
+
+## Writing and stacking pull requests
+
+[`github-pull-request-craft`](../skills/github-pull-request-craft/SKILL.md)
+adds no tool either. It says how to write a pull request with the pull request
+tools: how the repository's convention is found, what stays out of a published
+text, which issues and pull requests are linked, how the body says what was
+checked and what was not, how labels, reviewers and attachments are judged,
+when work becomes a stack and where it is cut. It hands a finished stack over
+with the title and message of its merge written out and how it lands said in
+sentences, and merges nothing unasked. A repository's own rules, template and
+merged pull requests come before its defaults. It is shown as
+`github-tools:github-pull-request-craft` in Claude Code and
+`github-tools:pull-request-craft` in Hermes. It is linked to the
+`pull_requests` toolset, and says what to skip when other tools are off.
 
 ## Grants (`grants`)
 

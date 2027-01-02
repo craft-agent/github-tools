@@ -1,6 +1,6 @@
 ---
 name: github-delivery
-description: "Use when work already planned as GitHub issues is started, carried on or finished: kick an issue off (blockers checked, the user shown what it will change and what is theirs to choose before anything is built, its outline made a checklist, Status In Progress), tie its pull requests to it (which one closes it, the outline ticked as each opens), record a decision or discovery made while building, close it out once it has landed (acceptance ticked, a landing comment, Status Done, what it unblocked), close a step outside the repository (an approval, a vendor's answer) with its evidence on a person's word, close a parent after its last sub-issue, and pick the work up in a later session (what is open, where it stopped, what comes next). How each tool is called is in github-issues, github-projects and github-pull-requests. Not for shaping, filing or changing a plan (github-planning), a pull request with no issue behind it or its text, merging, or one field or state changed with none of the above behind it."
+description: "Use when work already planned as GitHub issues is started, carried on or finished: kick an issue off (blockers checked, the user shown what it will change and what is theirs to choose before anything is built, its outline made a checklist, Status In Progress), tie its pull requests to it (which one closes it, the outline ticked as each opens), record a decision or discovery made while building, close it out once it has landed (acceptance ticked, a landing comment, Status Done, what it unblocked), close a step outside the repository (an approval, a vendor's answer) with its evidence on a person's word, close a parent after its last sub-issue, and pick the work up in a later session (what is open, where it stopped, what comes next). How each tool is called is in github-issues, github-projects and github-pull-requests. Not for shaping, filing or changing a plan (github-planning), a pull request with no issue, writing, stacking or landing one (github-pull-request-craft), or one field or state changed alone."
 metadata:
   toolset: issues
 ---
@@ -36,9 +36,9 @@ before it).
 Three things are not this skill's, whatever the host:
 
 - **Branches, commits and pushes** are made with the host's git tools.
-- **A pull request's title and body** follow the repository's conventions and
-  what the host adds to them. This skill says only how a pull request is tied
-  to its issue.
+- **A pull request's title and body, where a stack is cut and how its landing
+  is handed over** are the `github-pull-request-craft` skill's. This one says
+  only how a pull request is tied to its issue.
 - **A merge** happens when the user asks for it, never as a step of this
   skill.
 
@@ -287,9 +287,9 @@ takes.
   and who does it: what the plan gives to a person stays theirs, a unit of its
   own has its kickoff, and the rest goes ahead on the same answer because you
   named it. Merge only when the user asks, and as they ask.
-- **How it is merged is not decided here.** The method and the message follow
-  the repository's habit and the host's conventions; `github-pull-requests`
-  ("Merging") says what a merge does with the layers of a stack.
+- **How it is merged is not decided here.** `github-pull-request-craft`
+  ("Handing over the landing") says how the way of merging is chosen and told
+  to the user, and writes the title and the message.
 - **A part lands before the rest only when the user asks for it.** When other
   work waits for that part, it is a unit of its own: cut the issue
   (`github-planning`, "Changing a plan") instead of leaving a unit half

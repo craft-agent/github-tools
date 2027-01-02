@@ -74,8 +74,9 @@ Each toolset comes with a skill that tells an agent how to use its tools.
 | `grants`        | delegating bounded writes for jobs where no person can answer; off by default |
 
 [`docs/tools.md`](docs/tools.md) lists every tool with what it does and its
-write class, and the two skills that add no tool: one for planning work as
-issues and one for carrying that plan to done.
+write class, and the three skills that add no tool: one for planning work as
+issues, one for carrying that plan to done and one for writing and stacking
+pull requests.
 
 ## Documentation
 
