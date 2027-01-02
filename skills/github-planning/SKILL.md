@@ -254,7 +254,8 @@ upper `## Plan`, and its own sub-issues are named in its own.
 A sub-issue, or an issue with no parent.
 
 - `## Purpose`: the single goal, in one or two lines.
-- `## Requirements`: what must hold, as bullets.
+- `## Requirements`: what must hold, as bullets. What you chose yourself and
+  the user has not seen is no requirement yet: it is an open decision.
 - `## Research` (when there is any): the facts the requirements rest on, each
   with its source. Copy in what the unit relies on from the parent's
   research, so the unit reads on its own after the parent closes.
@@ -262,9 +263,10 @@ A sub-issue, or an issue with no parent.
   each saying what it delivers. Every line is a pull request: what a person
   does once it is merged is a step of its own. This list, not a set of
   issues, is how a unit splits, so changing the split is a text edit.
-- `## Open decisions`: what must be settled before the unit starts. They are
-  left open at planning on purpose: a later unit's boundaries depend on how
-  the earlier ones turn out. Leave the section out when nothing is open.
+- `## Open decisions`: what must be settled before the unit starts, each with
+  the way you would go. They are left open at planning on purpose: a later
+  unit's boundaries depend on how the earlier ones turn out. Leave the section
+  out when nothing is open.
 - `## Acceptance`: the checks that say it is done, as `- [ ]`.
 
 ### A step outside the repository
@@ -354,6 +356,17 @@ Parent    Let people export every note in one file     v2.0 · Roadmap, Target 2
 Draft     Offer scheduled exports                      not decided
 Left out  Exports of suspended accounts, a progress bar for large accounts
 ```
+
+**A choice that lasts is a question of its own, above the tree**: one that
+somebody has to live with after the work is done, such as a patch of software
+that others maintain, a new dependency or service, stored data or an interface
+that others rely on, a running cost, or anything that cannot be taken back.
+Say what it takes to keep, what the way that does without it gives, and which
+you would take. As a word in a unit's line or in what is left out, it is
+agreed to unseen. What the user has already chosen, in the request or since,
+is not asked again: say in a line what it takes to keep. A choice is written
+down as theirs, with its reason, in the parent's `## Details` or in the body
+of an issue that has no parent.
 
 The tree is what the user agrees to. Show a body with it when the body holds
 a choice the user should see, or when asked. Say which choices you made
@@ -456,7 +469,9 @@ and how units are split, merged and moved between tiers.
   repeats them, the parent's `## Plan` aside.
 - Every body you wrote has its form, in the repository's own words, with no
   empty section and no secret.
-- The user agreed before the first write.
+- The user agreed before the first write, and a choice that lasts was put to
+  them as a question of its own, with the way that does without it, unless
+  they had made it already.
 - After filing, the parent, the blocked units and the board, where there is
   one, were read back and match the plan.
 - After a change, each open body says what is true now, and no decision sits
